@@ -72,3 +72,28 @@ describe('workspace', () => {
     expect(ws.getState().board?.id).toBe('b1')
   })
 })
+
+describe('workspace edits', () => {
+  it('moves and resizes nodes, rounding to whole pixels', async () => {
+    const { api } = fakeApi()
+    const ws = createWorkspace(api, 0)
+    await ws.getState().createBoard('x')
+    const id = ws.getState().dropNote({ path: 'a.md' }, { x: 0, y: 0 })
+    ws.getState().patchNodes([{ id, patch: { x: 10.6, y: -3.2, width: 401.4 } }])
+    expect(ws.getState().board!.nodes[0]).toMatchObject({ x: 11, y: -3, width: 401 })
+  })
+
+  it('labels and removes edges', async () => {
+    const { api } = fakeApi()
+    const ws = createWorkspace(api, 0)
+    await ws.getState().createBoard('x')
+    const a = ws.getState().dropNote({ path: 'a.md' }, { x: 0, y: 0 })
+    const b = ws.getState().dropNote({ path: 'b.md' }, { x: 0, y: 0 })
+    ws.getState().connect(a, b)
+    const e = ws.getState().board!.edges[0].id
+    ws.getState().setEdgeLabel(e, '  支持 ')
+    expect(ws.getState().board!.edges[0].label).toBe('支持')
+    ws.getState().removeEdges([e])
+    expect(ws.getState().board!.edges).toEqual([])
+  })
+})
