@@ -36,6 +36,7 @@ type Shiori struct {
 	syncing  bool
 	cancel   context.CancelFunc
 	lastSync time.Time // the end of the last sync that ran to its end
+	tried    time.Time // the end of the last sync, whatever its end
 	status   string    // what the menu says of the last sync
 	failed   bool      // whether that sync failed
 
@@ -62,6 +63,7 @@ func (s *Shiori) start() error {
 		return err
 	}
 	s.lastSync = s.loadLastSync()
+	s.tried = s.lastSync
 	s.status = "还没有同步过"
 	if !s.lastSync.IsZero() {
 		s.status = "上次同步：" + when(s.lastSync)
@@ -128,28 +130,32 @@ func (s *Shiori) Sync(manual bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	s.syncing, s.cancel = true, cancel
+	before, beforeFailed := s.status, s.failed
 	s.mu.Unlock()
 	s.setStatus("正在同步…", false)
 
 	res, err := s.runSync(ctx)
 	cancel()
 
+	summary, failed := summarize(res, err)
 	s.mu.Lock()
 	s.syncing, s.cancel = false, nil
+	s.tried = time.Now()
 	if err == nil {
-		s.lastSync = time.Now()
+		s.lastSync = s.tried
 		s.saveLastSync(s.lastSync)
 	}
+	// An automatic sync that fails as the one before did says so once.
+	repeated := failed && beforeFailed && before == summary
 	s.mu.Unlock()
 
-	summary, failed := summarize(res, err)
 	status := summary
 	if !failed {
 		status = "上次同步：" + when(time.Now()) + " · " + summary
 	}
 	s.setStatus(status, failed)
 	changed := res != nil && (len(res.Created)+len(res.Updated) > 0 || len(res.Failed) > 0)
-	if manual || failed || changed {
+	if manual || failed && !repeated || changed {
 		s.notify(summary, res, failed)
 	}
 	s.reloadView()
@@ -242,12 +248,13 @@ func (s *Shiori) notify(summary string, res *syncer.Result, failed bool) {
 }
 
 // autoSync syncs when the interval the user chose has passed since the
-// last sync, checking every minute, and once at start when it is due.
+// last sync, checking every minute, and once at start when it is due. A
+// sync that failed waits the interval too before the next try.
 func (s *Shiori) autoSync() {
 	for {
 		h := s.settings.Get().Interval
 		s.mu.Lock()
-		due := h > 0 && !s.syncing && time.Since(s.lastSync) >= time.Duration(h)*time.Hour
+		due := h > 0 && !s.syncing && time.Since(s.tried) >= time.Duration(h)*time.Hour
 		s.mu.Unlock()
 		if due && s.HasKey() {
 			s.Sync(false)
