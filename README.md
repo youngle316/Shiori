@@ -9,6 +9,8 @@ Shiori is a macOS menu bar app that syncs your [WeRead (微信读书)](https://w
 - **Your writing stays yours.** Shiori only rewrites the block between its `<!-- shiori:start -->` and `<!-- shiori:end -->` markers. Text you add above or below, and the properties you edit, are left alone.
 - **Works with existing notes.** If the folder already has a note for a book, Shiori adds its block to the end of that note instead of creating a new one. Renamed notes are found again by their `WeReadID` property.
 - **Incremental.** Only books with new notes are fetched and written.
+- **A whiteboard for your notes.** Open **打开白板** (⌘B) to lay the notes of your Octarine folder out on boards: drag notes in as cards, connect them with labeled lines, group them in sections, and edit a note's Markdown beside the board. Boards are [JSON Canvas](https://jsoncanvas.org) files in `.shiori/boards/` inside the Octarine folder, so they sync with iCloud. They hold only positions and connections, never a copy of your notes.
+- **Never overwrites, never deletes.** The whiteboard saves a note only if it is still the version it opened: if Octarine or a sync changed it, it asks you to load the latest instead. The part Shiori syncs from WeRead is read-only there, and nothing in Shiori can delete a note.
 - **Private.** Your API key is kept in the macOS Keychain. Shiori talks only to WeRead.
 
 ## Install
@@ -72,6 +74,7 @@ bun install
 bun run dev     # run a development build
 bun run build   # build the .app and .dmg
 go test ./...
+bun run test:web   # the whiteboard page (web/)
 ```
 
 Built with [MyGo](https://github.com/egoist/mygo) and [Lobe MyGo](https://mygo.lobehub.com).
