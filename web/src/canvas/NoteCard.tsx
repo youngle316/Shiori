@@ -1,9 +1,8 @@
 import { NodeResizer, NodeToolbar, Position, type NodeProps } from '@xyflow/react'
-import { AlertTriangle, CloudOff, ExternalLink, Layers, Pencil, X } from 'lucide-react'
+import { AlertTriangle, CloudOff, ExternalLink, Layers, X } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { tr } from '../lib/i18n'
 import { Whiteboard } from '../mygo'
-import { useUi } from '../store/ui'
 import { useWorkspace, workspace } from '../store/workspace'
 import { Handles } from './Handles'
 import { NoteMarkdown } from './NoteMarkdown'
@@ -16,17 +15,16 @@ export function NoteCard({ id, data, selected }: NodeProps<BoardNode>) {
   const loaded = useWorkspace((s) => Object.keys(s.notes).length > 0)
   const boards = useWorkspace((s) => s.boards)
   const here = useWorkspace((s) => s.board?.id)
-  const editing = useUi((s) => s.editing === path)
   const also = boards.filter((b) => b.id !== here && b.files.includes(path))
   const missing = loaded && !note
   const title = note?.title ?? path.split('/').pop()?.replace(/\.md$/i, '') ?? ''
-  const edit = () => { if (note && !note.unavailable) useUi.getState().edit(path) }
+  // Notes are written in Octarine (the app that opens .md files); the board only shows them.
+  const open = () => { if (note && !note.unavailable) void Whiteboard.revealNote(path) }
 
   return (
     <>
       <NodeToolbar isVisible={selected} position={Position.Top} offset={8} className="flex items-center gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
-        <Button variant="ghost" size="icon-xs" disabled={!note || note.unavailable} title={tr('编辑', 'Edit')} aria-label={tr('编辑', 'Edit')} onClick={edit}><Pencil size={13} /></Button>
-        <Button variant="ghost" size="icon-xs" disabled={!note || note.unavailable} title={tr('在 Octarine 中打开', 'Open in Octarine')} aria-label={tr('在 Octarine 中打开', 'Open in Octarine')} onClick={() => void Whiteboard.revealNote(path)}><ExternalLink size={13} /></Button>
+        <Button variant="ghost" size="icon-xs" disabled={!note || note.unavailable} title={tr('在 Octarine 中打开', 'Open in Octarine')} aria-label={tr('在 Octarine 中打开', 'Open in Octarine')} onClick={open}><ExternalLink size={13} /></Button>
         <Button variant="ghost" size="icon-xs" title={tr('从白板移除（笔记保留）', 'Remove from board (note stays)')} aria-label={tr('从白板移除（笔记保留）', 'Remove from board (note stays)')} onClick={() => workspace.getState().removeNodes([id])}><X size={13} /></Button>
       </NodeToolbar>
       <NodeResizer
@@ -39,8 +37,8 @@ export function NoteCard({ id, data, selected }: NodeProps<BoardNode>) {
       />
       <Handles />
       <div
-        className={`flex size-full flex-col overflow-hidden rounded-xl border shadow-sm ${missing ? 'border-dashed bg-muted' : 'bg-card'} ${selected || editing ? 'ring-2 ring-ring/50' : ''}`}
-        onDoubleClick={(e) => { e.stopPropagation(); edit() }}
+        className={`flex size-full flex-col overflow-hidden rounded-xl border shadow-sm ${missing ? 'border-dashed bg-muted' : 'bg-card'} ${selected ? 'ring-2 ring-ring/50' : ''}`}
+        onDoubleClick={(e) => { e.stopPropagation(); open() }}
       >
         <div className="flex shrink-0 items-start gap-2 border-b bg-muted/40 px-3 py-2">
           {note?.cover && <img src={note.cover} alt="" draggable={false} className="h-12 w-9 shrink-0 rounded-sm object-cover" />}

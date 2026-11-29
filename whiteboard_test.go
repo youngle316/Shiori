@@ -38,15 +38,6 @@ func TestWhiteboardNotesOmitContent(t *testing.T) {
 	}
 }
 
-func TestWhiteboardSaveConflictCode(t *testing.T) {
-	w, root := newWhiteboard(t)
-	n, _ := w.Note("Book/a.md")
-	os.WriteFile(filepath.Join(root, "Book", "a.md"), []byte("other"), 0o644)
-	if _, err := w.SaveNote("Book/a.md", "mine", n.Version); err == nil || !strings.HasPrefix(err.Error(), "conflict") {
-		t.Fatalf("err = %v; want conflict", err)
-	}
-}
-
 func TestWhiteboardRemembersLastFolder(t *testing.T) {
 	w, _ := newWhiteboard(t)
 	if got := w.LastFolder(); got != "" {

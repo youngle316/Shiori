@@ -20,10 +20,6 @@ import (
 )
 
 var (
-	// ErrConflict: the note changed on disk since the version the caller read.
-	ErrConflict = errors.New("the note changed since it was opened")
-	// ErrManagedBlock: a save would change the part Shiori syncs.
-	ErrManagedBlock = errors.New("the part Shiori syncs from WeRead cannot be edited")
 	// ErrNotDownloaded: iCloud has not downloaded the note, or it cannot be read.
 	ErrNotDownloaded = errors.New("the note is not available on this Mac")
 	// ErrBadPath: the path is not a note of the vault.
@@ -195,35 +191,6 @@ func version(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// Save replaces the note at rel with content if it is still the version
-// the caller read, and keeps the part Shiori syncs as it is.
-func (v *Vault) Save(rel, content, base string) (Note, error) {
-	full, err := v.file(rel)
-	if err != nil {
-		return Note{}, err
-	}
-	notes.Mu.Lock()
-	defer notes.Mu.Unlock()
-	old, err := os.ReadFile(full)
-	if err != nil {
-		return Note{}, fmt.Errorf("%w: %v", ErrNotDownloaded, err)
-	}
-	if version(old) != base {
-		return Note{}, ErrConflict
-	}
-	ob, oldHas := notes.Block(string(old))
-	nb, newHas := notes.Block(content)
-	// The markers too: a second block or a stray marker would break the
-	// next sync of the note.
-	if oldHas != newHas || ob != nb || notes.Markers(string(old)) != notes.Markers(content) {
-		return Note{}, ErrManagedBlock
-	}
-	if err := writeFile(full, []byte(content)); err != nil {
-		return Note{}, err
-	}
-	return note(rel, []byte(content)), nil
-}
-
 // Create makes an empty note named title in folder ("" for the vault
 // itself), numbering the name rather than replacing a note.
 func (v *Vault) Create(name, dir string) (Note, error) {
@@ -282,27 +249,4 @@ func (v *Vault) Folders() ([]string, error) {
 	})
 	sort.Strings(out)
 	return out, err
-}
-
-// writeFile replaces a file at once, so that iCloud and Octarine never see
-// half of it.
-func writeFile(full string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(full), ".shiori-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	mode := os.FileMode(0o644)
-	if fi, err := os.Stat(full); err == nil {
-		mode = fi.Mode().Perm()
-	}
-	_ = os.Chmod(tmp.Name(), mode)
-	return os.Rename(tmp.Name(), full)
 }

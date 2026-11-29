@@ -3,7 +3,6 @@ import { FolderOpen } from 'lucide-react'
 import { useEffect } from 'react'
 import { isMyGo } from 'mygo-runtime'
 import { events, Whiteboard } from './mygo'
-import { beforeClose } from './editor/session'
 import { Sidebar } from './components/Sidebar'
 import { Toaster } from './components/ui/sonner'
 import { toast } from 'sonner'
@@ -11,14 +10,11 @@ import { tr } from './lib/i18n'
 import { errorCode } from './lib/errors'
 import { useWorkspace, workspace } from './store/workspace'
 import { Canvas } from './canvas/Canvas'
-import { Editor } from './editor/Editor'
 import { NewNoteDialog } from './editor/NewNoteDialog'
-import { useUi } from './store/ui'
 
 export function App() {
   const board = useWorkspace((s) => s.board)
   const error = useWorkspace((s) => s.error)
-  const editing = useUi((s) => s.editing)
 
   useEffect(() => {
     const ws = workspace.getState()
@@ -32,15 +28,8 @@ export function App() {
     const off = events.notesChanged.on(() => void workspace.getState().loadNotes())
     const save = () => void workspace.getState().flush()
     window.addEventListener('beforeunload', save)
-    // The window is closing: save the board and the open note first. A
-    // conflict that just came up keeps it open, to be seen.
-    const offClose = events.windowClosing.on(() => void (async () => {
-      const [, ...editors] = await Promise.all([
-        workspace.getState().flush().catch(() => {}),
-        ...[...beforeClose].map((f) => f().catch(() => true)),
-      ])
-      await (editors.every(Boolean) ? Whiteboard.closeWindow() : Whiteboard.keepWindow())
-    })())
+    // The window is closing: save the board first (a card just moved).
+    const offClose = events.windowClosing.on(() => void workspace.getState().flush().catch(() => {}).then(() => Whiteboard.closeWindow()))
     return () => { off(); offClose(); window.removeEventListener('beforeunload', save) }
   }, [])
 
@@ -68,7 +57,6 @@ export function App() {
             </div>
           )}
         </main>
-        {editing && <Editor key={editing} path={editing} />}
       </div>
       <NewNoteDialog />
       <Toaster position="bottom-center" />

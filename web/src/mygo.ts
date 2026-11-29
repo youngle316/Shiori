@@ -63,8 +63,7 @@ export interface Summary {
 
 /**
  * Whiteboard is what the whiteboard page calls. Its errors start with a
- * code the page tells apart: "nofolder", "conflict", "managed",
- * "unavailable", "badpath".
+ * code the page tells apart: "nofolder", "unavailable", "badpath".
  */
 export const Whiteboard = {
   /** Board returns the board id, its cards pointed at notes that moved. */
@@ -81,8 +80,6 @@ export const Whiteboard = {
   deleteBoard: bind<[string], void>("Whiteboard.DeleteBoard", (id: string) => [id]),
   /** Folders returns the folders of the Octarine folder. */
   folders: bind<[], string[]>("Whiteboard.Folders", () => []),
-  /** KeepWindow keeps the window open: a note has edits waiting on a choice. */
-  keepWindow: bind<[], void>("Whiteboard.KeepWindow", () => []),
   /** LastFolder is the folder of the last note created, "" for the top. */
   lastFolder: bind<[], string>("Whiteboard.LastFolder", () => []),
   /** Note returns the note at path with its full text and version. */
@@ -98,11 +95,6 @@ export const Whiteboard = {
   revealNote: bind<[string], void>("Whiteboard.RevealNote", (path: string) => [path]),
   /** SaveBoard writes the board. */
   saveBoard: bind<[BoardData], void>("Whiteboard.SaveBoard", (b: BoardData) => [b]),
-  /**
-   * SaveNote replaces the note at path with content, if it is still the
-   * version the page opened.
-   */
-  saveNote: bind<[string, string, string], Note>("Whiteboard.SaveNote", (path: string, content: string, version: string) => [path, content, version]),
 } as const;
 
 // ---- Events ----
@@ -112,8 +104,8 @@ export const events = {
   /** NotesChanged tells the whiteboard which notes changed on disk. */
   notesChanged: event<string[]>("notes:changed"),
   /**
-   * WindowClosing asks the whiteboard to save before its window closes; it
-   * answers with CloseWindow, or KeepWindow to stay open.
+   * WindowClosing asks the whiteboard to save the board before its window
+   * closes; it answers with CloseWindow.
    */
   windowClosing: event<{}>("window:closing"),
 } as const;
