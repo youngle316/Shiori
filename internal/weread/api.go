@@ -12,6 +12,9 @@ type BookBrief struct {
 	Title  string `json:"title"`
 	Author string `json:"author"`
 	Cover  string `json:"cover"`
+	// ReaderLink is the book's page in the web reader.
+	ReaderLink string     `json:"readerLink"`
+	Categories []Category `json:"categories"`
 }
 
 // Notebook is a book the user has notes in.
@@ -20,11 +23,20 @@ type Notebook struct {
 	Book   BookBrief `json:"book"`
 	// Sort is when its notes last changed (Unix seconds); the list is
 	// ordered by it, newest first.
-	Sort          Int `json:"sort"`
+	Sort Int `json:"sort"`
+	// NoteCount is the number of highlights, ReviewCount of thoughts and
+	// reviews.
 	NoteCount     Int `json:"noteCount"`
 	ReviewCount   Int `json:"reviewCount"`
 	BookmarkCount Int `json:"bookmarkCount"`
+	// ReadingProgress is 0 to 100.
+	ReadingProgress Int `json:"readingProgress"`
+	// MarkedStatus is MarkedFinished once the user marked the book read.
+	MarkedStatus Int `json:"markedStatus"`
 }
+
+// MarkedFinished is the MarkedStatus of a book the user has finished.
+const MarkedFinished = 4
 
 // ID returns the book's ID.
 func (n Notebook) ID() string {

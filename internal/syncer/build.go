@@ -22,14 +22,19 @@ func build(id string, nb weread.Notebook, info *weread.BookInfo, chapters []were
 		Title:  nb.Book.Title,
 		Author: nb.Book.Author,
 		Cover:  nb.Book.Cover,
-		URL:    weread.ReaderURL(id),
+		URL:    cmp.Or(nb.Book.ReaderLink, weread.ReaderURL(id)),
+	}
+	for _, c := range nb.Book.Categories {
+		if t := strings.TrimSpace(c.Title); t != "" && !slices.Contains(b.Categories, t) {
+			b.Categories = append(b.Categories, t)
+		}
 	}
 	if info != nil {
 		b.Title = cmp.Or(info.Title, b.Title)
 		b.Author = cmp.Or(info.Author, b.Author)
 		b.Cover = cmp.Or(info.Cover, b.Cover)
 		for _, c := range info.Categories {
-			if t := strings.TrimSpace(c.Title); t != "" && !slices.Contains(b.Categories, t) {
+			if t := strings.TrimSpace(c.Title); t != "" && !slices.Contains(b.Categories, t) && len(nb.Book.Categories) == 0 {
 				b.Categories = append(b.Categories, t)
 			}
 		}
@@ -38,12 +43,16 @@ func build(id string, nb weread.Notebook, info *weread.BookInfo, chapters []were
 		}
 	}
 	b.Cover = bigCover(b.Cover)
+	b.Progress = int(min(max(nb.ReadingProgress, 0), 100))
 	if progress != nil {
 		b.Progress = int(min(max(progress.Percent, 0), 100))
 		b.Finished = progress.Finished()
-		if b.Finished {
-			b.Progress = 100
-		}
+	}
+	if nb.MarkedStatus == weread.MarkedFinished {
+		b.Finished = true
+	}
+	if b.Finished {
+		b.Progress = 100
 	}
 
 	// The chapters, in reading order.

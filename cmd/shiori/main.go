@@ -1,7 +1,7 @@
 // Command shiori syncs WeRead highlights and thoughts into a Markdown
 // folder from the terminal, with the menu bar app's settings and key.
 //
-//	shiori sync [-dir DIR] [-force] [-dry-run] [-book ID]
+//	shiori sync [-dir DIR] [-force] [-dry-run] [-book ID] [-state FILE]
 //	shiori books
 //
 // The API key is the one the app keeps in the Keychain, or
@@ -58,6 +58,7 @@ func runSync(ctx context.Context, args []string) error {
 	force := fs.Bool("force", false, "rewrite every book, changed or not")
 	dry := fs.Bool("dry-run", false, "show what would change, write nothing")
 	book := fs.String("book", "", "sync only the book of this ID (see shiori books)")
+	statePath := fs.String("state", "", "the file of what the last sync wrote (default: the app's)")
 	_ = fs.Parse(args)
 
 	conf, err := settings.Dir()
@@ -74,9 +75,11 @@ func runSync(ctx context.Context, args []string) error {
 	if *dir == "" {
 		return errors.New("no notes folder: pass -dir or choose one in the app's settings")
 	}
-	state, err := settings.StatePath()
-	if err != nil {
-		return err
+	state := *statePath
+	if state == "" {
+		if state, err = settings.StatePath(); err != nil {
+			return err
+		}
 	}
 	client, err := newClient()
 	if err != nil {
@@ -116,7 +119,7 @@ func runBooks(ctx context.Context) error {
 		return err
 	}
 	for _, b := range books {
-		fmt.Printf("%-14s %3d highlights %3d thoughts  %s — %s\n", b.ID(), b.BookmarkCount, b.ReviewCount, b.Book.Title, b.Book.Author)
+		fmt.Printf("%-14s %3d highlights %3d thoughts  %s — %s\n", b.ID(), b.NoteCount, b.ReviewCount, b.Book.Title, b.Book.Author)
 	}
 	return nil
 }
