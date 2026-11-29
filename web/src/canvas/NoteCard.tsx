@@ -1,17 +1,13 @@
 import { NodeResizer, NodeToolbar, Position, type NodeProps } from '@xyflow/react'
 import { AlertTriangle, CloudOff, ExternalLink, Layers, Pencil, X } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { Button } from '../components/ui/button'
 import { tr } from '../lib/i18n'
 import { Whiteboard } from '../mygo'
 import { useUi } from '../store/ui'
 import { useWorkspace, workspace } from '../store/workspace'
 import { Handles } from './Handles'
-import { previewMarkdown, remarkHighlights } from './preview'
+import { NoteMarkdown } from './NoteMarkdown'
 import type { BoardNode } from './SectionNode'
-
-const plugins = [remarkGfm, remarkHighlights]
 
 /** A note on the board: its title and its text, read from the Octarine file. */
 export function NoteCard({ id, data, selected }: NodeProps<BoardNode>) {
@@ -60,7 +56,7 @@ export function NoteCard({ id, data, selected }: NodeProps<BoardNode>) {
             <p className="flex items-center gap-1.5 text-muted-foreground"><CloudOff size={14} />{tr('iCloud 还没下载这篇笔记', 'iCloud has not downloaded this note')}</p>
           ) : (
             <div className="prose-card">
-              <ReactMarkdown remarkPlugins={plugins}>{previewMarkdown(note?.body ?? '')}</ReactMarkdown>
+              <NoteMarkdown text={note?.body ?? ''} />
             </div>
           )}
         </div>
