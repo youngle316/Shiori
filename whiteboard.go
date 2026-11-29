@@ -282,6 +282,7 @@ func (w *Whiteboard) open() {
 				StateKey: "whiteboard",
 			})
 			win := w.win
+			w.closes, w.then = false, false // nothing left over from the last window
 			ctx, cancel := context.WithCancel(context.Background())
 			w.cancel = cancel
 			go w.watch(ctx, win)
