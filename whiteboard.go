@@ -2,7 +2,8 @@ package main
 
 // The whiteboard: a window showing a web page (web/) that lays the notes of
 // the Octarine folder out on boards. Go does every file read and write, so
-// the page never touches a path itself; there is no way to delete a note.
+// the page never touches a path itself. It only reads notes: they are
+// written in Octarine, and a new one is created empty. Nothing deletes one.
 
 import (
 	"context"
@@ -25,16 +26,15 @@ import (
 // NotesChanged tells the whiteboard which notes changed on disk.
 var NotesChanged = mygo.NewEvent[[]string]("notes:changed")
 
-// WindowClosing asks the whiteboard to save before its window closes; it
-// answers with CloseWindow, or KeepWindow to stay open.
+// WindowClosing asks the whiteboard to save the board before its window
+// closes; it answers with CloseWindow.
 var WindowClosing = mygo.NewEvent[struct{}]("window:closing")
 
 // How long a close waits for the page to save before closing anyway.
 const closeWait = 5 * time.Second
 
 // Whiteboard is what the whiteboard page calls. Its errors start with a
-// code the page tells apart: "nofolder", "conflict", "managed",
-// "unavailable", "badpath".
+// code the page tells apart: "nofolder", "unavailable", "badpath".
 type Whiteboard struct {
 	dir  func() string // the notes folder of the settings
 	conf string        // where it keeps its own settings
@@ -79,7 +79,6 @@ func (w *Whiteboard) store() (*board.Store, error) {
 // code prefixes err with the code of the vault error it is.
 func code(err error) error {
 	for c, e := range map[string]error{
-		"conflict": vault.ErrConflict, "managed": vault.ErrManagedBlock,
 		"unavailable": vault.ErrNotDownloaded, "badpath": vault.ErrBadPath,
 	} {
 		if errors.Is(err, e) {
@@ -109,17 +108,6 @@ func (w *Whiteboard) Note(path string) (vault.Note, error) {
 		return vault.Note{}, err
 	}
 	n, err := v.Read(path)
-	return n, code(err)
-}
-
-// SaveNote replaces the note at path with content, if it is still the
-// version the page opened.
-func (w *Whiteboard) SaveNote(path, content, version string) (vault.Note, error) {
-	v, err := w.vault()
-	if err != nil {
-		return vault.Note{}, err
-	}
-	n, err := v.Save(path, content, version)
 	return n, code(err)
 }
 
@@ -302,8 +290,8 @@ func (w *Whiteboard) open() {
 	})
 }
 
-// closing holds the close of win until the page saved what it holds: a
-// note typed into a moment ago, a card just moved. A page that does not
+// closing holds the close of win until the page saved the board: a card
+// just moved. A page that does not
 // answer is closed all the same, after closeWait.
 func (w *Whiteboard) closing(win *mygo.Window, e *mygo.CloseEvent) {
 	w.mu.Lock()
@@ -341,17 +329,6 @@ func (w *Whiteboard) CloseWindow() {
 		mygo.App.Quit()
 	} else if win != nil && !win.IsDestroyed() {
 		win.Close()
-	}
-}
-
-// KeepWindow keeps the window open: a note has edits waiting on a choice.
-func (w *Whiteboard) KeepWindow() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.then = false
-	if w.asked != nil {
-		w.asked.Stop()
-		w.asked = nil
 	}
 }
 

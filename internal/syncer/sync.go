@@ -177,20 +177,16 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 			}
 			taken[strings.ToLower(path)] = true
 		}
-		// Not while the whiteboard saves the same note.
-		notes.Mu.Lock()
 		old, err := readNote(path)
 		if err != nil {
 			// Never take a note it cannot read for a missing one.
 			res.Failed = append(res.Failed, BookError{title, err})
-			notes.Mu.Unlock()
 			continue
 		}
 		if old == nil && b.Empty() {
 			// A book with nothing to write gets no note.
 			st.Books[id] = bookState{Sort: int64(j.nb.Sort)}
 			res.Unchanged++
-			notes.Mu.Unlock()
 			continue
 		}
 		var next []byte
@@ -198,7 +194,6 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 			next = notes.New(b, now())
 		} else if next, err = notes.Update(old, b, now()); err != nil {
 			res.Failed = append(res.Failed, BookError{title, err})
-			notes.Mu.Unlock()
 			continue
 		}
 		h, _ := b.Counts()
@@ -209,7 +204,6 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 			if !opts.DryRun {
 				if err := writeNote(path, next, old == nil); err != nil {
 					res.Failed = append(res.Failed, BookError{title, err})
-					notes.Mu.Unlock()
 					continue
 				}
 			}
@@ -220,7 +214,6 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 			}
 			res.NewHighlights += max(newHighlights, 0)
 		}
-		notes.Mu.Unlock()
 		st.Books[id] = bookState{Path: path, Sort: int64(j.nb.Sort), Highlights: h}
 	}
 	if err := save(); err != nil {

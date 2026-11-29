@@ -95,64 +95,6 @@ func keys(m map[string]Note) []string {
 	return out
 }
 
-func TestSaveRefusesStaleVersion(t *testing.T) {
-	root := tree(t, map[string]string{"a.md": "one"})
-	v := Open(root)
-	n, err := v.Read("a.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.WriteFile(filepath.Join(root, "a.md"), []byte("changed in Octarine"), 0o644)
-	if _, err := v.Save("a.md", "mine", n.Version); !errors.Is(err, ErrConflict) {
-		t.Fatalf("Save err = %v; want ErrConflict", err)
-	}
-	if got := content(t, root, "a.md"); got != "changed in Octarine" {
-		t.Fatalf("file = %q; must not be overwritten", got)
-	}
-}
-
-func TestSaveWritesAndReturnsNewVersion(t *testing.T) {
-	root := tree(t, map[string]string{"a.md": "one"})
-	v := Open(root)
-	n, _ := v.Read("a.md")
-	saved, err := v.Save("a.md", "two", n.Version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if content(t, root, "a.md") != "two" || saved.Version == n.Version || saved.Content != "two" {
-		t.Fatalf("saved = %+v", saved)
-	}
-	if _, err := v.Save("a.md", "three", saved.Version); err != nil {
-		t.Fatalf("second save with the returned version: %v", err)
-	}
-}
-
-func TestSaveKeepsManagedBlock(t *testing.T) {
-	root := tree(t, map[string]string{"b.md": book, "c.md": "plain"})
-	v := Open(root)
-	n, _ := v.Read("b.md")
-	edited := strings.Replace(book, "mine", "mine, edited", 1)
-	if _, err := v.Save("b.md", edited, n.Version); err != nil {
-		t.Fatalf("editing outside the block: %v", err)
-	}
-	n, _ = v.Read("b.md")
-	for name, bad := range map[string]string{
-		"changed": strings.Replace(edited, "> quote", "> other", 1),
-		"removed": strings.Split(edited, "<!-- shiori:start")[0],
-		// The first block is as it was, but the markers are not.
-		"duplicated": edited + "\n" + edited,
-		"stray end":  edited + "\n<!-- shiori:end -->\n",
-	} {
-		if _, err := v.Save("b.md", bad, n.Version); !errors.Is(err, ErrManagedBlock) {
-			t.Fatalf("%s block: err = %v; want ErrManagedBlock", name, err)
-		}
-	}
-	c, _ := v.Read("c.md")
-	if _, err := v.Save("c.md", "plain\n<!-- shiori:start x -->\n<!-- shiori:end -->\n", c.Version); !errors.Is(err, ErrManagedBlock) {
-		t.Fatalf("adding a block: err = %v; want ErrManagedBlock", err)
-	}
-}
-
 func TestPathsStayInsideTheVault(t *testing.T) {
 	root := tree(t, map[string]string{"a.md": "x", ".octarine/s.md": "x"})
 	outside := filepath.Join(t.TempDir(), "o.md")
@@ -162,9 +104,6 @@ func TestPathsStayInsideTheVault(t *testing.T) {
 	for _, p := range []string{"../o.md", "/etc/passwd", ".octarine/s.md", "a.txt", "", "x/../../o.md", "link.md"} {
 		if _, err := v.Read(p); !errors.Is(err, ErrBadPath) {
 			t.Errorf("Read(%q) err = %v; want ErrBadPath", p, err)
-		}
-		if _, err := v.Save(p, "y", ""); !errors.Is(err, ErrBadPath) {
-			t.Errorf("Save(%q) err = %v; want ErrBadPath", p, err)
 		}
 	}
 }
