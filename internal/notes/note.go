@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -284,6 +285,15 @@ func Body(note []byte) string {
 	_, body, _ := splitFrontMatter(strings.ReplaceAll(string(note), "\r\n", "\n"))
 	return body
 }
+
+// Markers counts the start and end markers of note.
+func Markers(note string) [2]int {
+	return [2]int{strings.Count(note, startMarker), strings.Count(note, endMarker)}
+}
+
+// Mu is held while a note is read and written back, by a sync and by the
+// whiteboard alike, so that neither writes over what the other just wrote.
+var Mu sync.Mutex
 
 // Block returns the part of note Shiori owns, markers included; ok is
 // false when note has no start marker. A start without an end runs to
