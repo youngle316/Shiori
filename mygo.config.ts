@@ -20,6 +20,12 @@ export default defineConfig({
   // The version is package.json's; the release workflow checks the tag.
   version: pkg.version,
   out: "build",
+  // The whiteboard window's page (web/).
+  devUrl: "http://localhost:5173",
+  devCommand: "bun run dev:web",
+  buildCommand: "bun run build:web",
+  frontendDist: "web/dist",
+  bindings: "web/src/mygo.ts",
   // The source of resources/icon.png, which the app does not need.
   resourcesExclude: ["icon.svg"],
   ...(UPDATE_PUBLIC_KEY && {
