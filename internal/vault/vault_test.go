@@ -50,12 +50,12 @@ func TestRootWalksUpToOctarine(t *testing.T) {
 
 func TestListReadsNotesAndSkipsHidden(t *testing.T) {
 	root := tree(t, map[string]string{
-		"Book/Deep Work.md":         book,
-		"Daily/2026-11-05.md":       "hello",
-		".octarine/x.md":            "hidden",
-		".shiori/boards/b.canvas":   "{}",
+		"Book/Deep Work.md":          book,
+		"Daily/2026-11-05.md":        "hello",
+		".octarine/x.md":             "hidden",
+		".shiori/boards/b.canvas":    "{}",
 		"Book/.Cloud Only.md.icloud": "",
-		"readme.txt":                "not a note",
+		"readme.txt":                 "not a note",
 	})
 	notes, err := Open(root).List()
 	if err != nil {
