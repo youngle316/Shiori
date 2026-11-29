@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Shiori speaks your Mac's language: Chinese if you read Chinese, English otherwise. The update window and "Check for Updates…" follow it too. The notes it writes are unchanged.
+
 ## 0.1.1
 
 - Hover over the menu bar icon to see Shiori's version and what the last sync did.

@@ -29,6 +29,7 @@ func main() {
 	// builds without updates (development, no public key) never check.
 	mygo.Use(updater.Plugin)
 
+	mygo.App.SetLanguages(languages...)
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory) // menu bar only, no Dock icon
 	mygo.App.OnWindowAllClosed(func() {})                        // keep running in the menu bar
 

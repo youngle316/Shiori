@@ -64,9 +64,9 @@ func (s *Shiori) start() error {
 	}
 	s.lastSync = s.loadLastSync()
 	s.tried = s.lastSync
-	s.status = "还没有同步过"
+	s.status = tr("还没有同步过", "Not synced yet")
 	if !s.lastSync.IsZero() {
-		s.status = "上次同步：" + when(s.lastSync)
+		s.status = tr("上次同步：", "Last sync: ") + when(s.lastSync)
 	}
 	s.makeTray()
 	// A quit stops a sync between two books; each note is written whole.
@@ -123,7 +123,7 @@ func (s *Shiori) TestKey(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", explain(err)
 	}
-	return fmt.Sprintf("Key 有效：%d 本书有笔记", len(books)), nil
+	return fmt.Sprintf(tr("Key 有效：%d 本书有笔记", "The key works: %d books have notes"), len(books)), nil
 }
 
 // ---- Syncing ----
@@ -140,7 +140,7 @@ func (s *Shiori) Sync(manual bool) {
 	s.syncing, s.cancel = true, cancel
 	before, beforeFailed := s.status, s.failed
 	s.mu.Unlock()
-	s.setStatus("正在同步…", false)
+	s.setStatus(tr("正在同步…", "Syncing…"), false)
 
 	res, err := s.runSync(ctx)
 	cancel()
@@ -148,7 +148,7 @@ func (s *Shiori) Sync(manual bool) {
 	summary, failed := summarize(res, err)
 	status := summary
 	if !failed {
-		status = "上次同步：" + when(time.Now()) + " · " + summary
+		status = tr("上次同步：", "Last sync: ") + when(time.Now()) + " · " + summary
 	}
 	s.mu.Lock()
 	s.syncing, s.cancel = false, nil
@@ -173,7 +173,7 @@ func (s *Shiori) Sync(manual bool) {
 func (s *Shiori) runSync(ctx context.Context) (*syncer.Result, error) {
 	st := s.settings.Get()
 	if st.Dir == "" {
-		return nil, errors.New("还没有选择笔记文件夹")
+		return nil, errors.New(tr("还没有选择笔记文件夹", "No notes folder chosen yet"))
 	}
 	key, err := s.key()
 	if err != nil {
@@ -189,7 +189,7 @@ func (s *Shiori) runSync(ctx context.Context) (*syncer.Result, error) {
 	return syncer.Run(ctx, &weread.Client{Key: key}, syncer.Options{
 		Dir: st.Dir, StatePath: state,
 		OnBook: func(done, total int, title string) {
-			s.setStatus(fmt.Sprintf("正在同步 %d/%d：%s", done+1, total, title), false)
+			s.setStatus(fmt.Sprintf(tr("正在同步 %d/%d：%s", "Syncing %d/%d: %s"), done+1, total, title), false)
 		},
 	})
 }
@@ -197,23 +197,23 @@ func (s *Shiori) runSync(ctx context.Context) (*syncer.Result, error) {
 // summarize says what a sync did, in a line.
 func summarize(res *syncer.Result, err error) (string, bool) {
 	if err != nil {
-		return "同步失败：" + explain(err).Error(), true
+		return tr("同步失败：", "Sync failed: ") + explain(err).Error(), true
 	}
 	var parts []string
 	if n := len(res.Created); n > 0 {
-		parts = append(parts, fmt.Sprintf("新增 %d 本", n))
+		parts = append(parts, fmt.Sprintf(tr("新增 %d 本", "%d new"), n))
 	}
 	if n := len(res.Updated); n > 0 {
-		parts = append(parts, fmt.Sprintf("更新 %d 本", n))
+		parts = append(parts, fmt.Sprintf(tr("更新 %d 本", "%d updated"), n))
 	}
 	if res.NewHighlights > 0 {
-		parts = append(parts, fmt.Sprintf("新划线 %d 条", res.NewHighlights))
+		parts = append(parts, fmt.Sprintf(tr("新划线 %d 条", "%d new highlights"), res.NewHighlights))
 	}
 	if n := len(res.Failed); n > 0 {
-		parts = append(parts, fmt.Sprintf("%d 本失败", n))
+		parts = append(parts, fmt.Sprintf(tr("%d 本失败", "%d failed"), n))
 	}
 	if len(parts) == 0 {
-		return "已是最新", false
+		return tr("已是最新", "Up to date"), false
 	}
 	return strings.Join(parts, " · "), len(res.Failed) > 0 && len(res.Created)+len(res.Updated) == 0
 }
@@ -222,13 +222,13 @@ func summarize(res *syncer.Result, err error) (string, bool) {
 func explain(err error) error {
 	switch {
 	case errors.Is(err, weread.ErrNoKey):
-		return errors.New("还没有填写微信读书 API Key")
+		return errors.New(tr("还没有填写微信读书 API Key", "No WeRead API key yet"))
 	case errors.Is(err, weread.ErrUnauthorized):
-		return errors.New("API Key 无效或已过期，请在设置里重新填写")
+		return errors.New(tr("API Key 无效或已过期，请在设置里重新填写", "The API key is invalid or expired: enter it again in Settings"))
 	case errors.Is(err, weread.ErrUpgradeRequired):
-		return errors.New("微信读书接口已升级，请更新 Shiori")
+		return errors.New(tr("微信读书接口已升级，请更新 Shiori", "WeRead changed its API: update Shiori"))
 	case errors.Is(err, context.DeadlineExceeded):
-		return errors.New("同步超时，请稍后再试")
+		return errors.New(tr("同步超时，请稍后再试", "The sync timed out: try again later"))
 	}
 	return err
 }
@@ -241,14 +241,14 @@ func (s *Shiori) notify(summary string, res *syncer.Result, failed bool) {
 		if len(titles) > 3 {
 			titles = append(titles[:3], "…")
 		}
-		body = strings.Join(titles, "、")
+		body = strings.Join(titles, tr("、", ", "))
 		if len(res.Failed) > 0 {
 			body = strings.TrimSpace(body + "\n" + res.Failed[0].Error())
 		}
 	}
-	title := "Shiori 同步完成"
+	title := tr("Shiori 同步完成", "Shiori synced")
 	if failed {
-		title = "Shiori 同步失败"
+		title = tr("Shiori 同步失败", "Shiori sync failed")
 	}
 	n := mygo.NewNotification(mygo.NotificationOptions{ID: "sync", Title: title, Subtitle: summary, Body: body, Silent: !failed})
 	if err := n.Show(); err != nil {
@@ -293,14 +293,28 @@ func (s *Shiori) saveLastSync(t time.Time) {
 
 // when says a time the way the menu shows it.
 func when(t time.Time) string {
-	now := time.Now()
+	return whenIn(t, time.Now(), chinese())
+}
+
+func whenIn(t, now time.Time, zh bool) string {
+	y, m, d := now.Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
 	switch {
-	case t.YearDay() == now.YearDay() && t.Year() == now.Year():
-		return "今天 " + t.Format("15:04")
-	case t.Add(24*time.Hour).YearDay() == now.YearDay() && t.Add(24*time.Hour).Year() == now.Year():
-		return "昨天 " + t.Format("15:04")
+	case !t.Before(today) && t.Before(today.AddDate(0, 0, 1)):
+		if zh {
+			return "今天 " + t.Format("15:04")
+		}
+		return "today " + t.Format("15:04")
+	case !t.Before(today.AddDate(0, 0, -1)) && t.Before(today):
+		if zh {
+			return "昨天 " + t.Format("15:04")
+		}
+		return "yesterday " + t.Format("15:04")
 	}
-	return t.Format("1月2日 15:04")
+	if zh {
+		return t.Format("1月2日 15:04")
+	}
+	return t.Format("Jan 2 15:04")
 }
 
 // ---- Settings ----
@@ -328,14 +342,23 @@ func (s *Shiori) OpenFolder() {
 
 // ---- The menu bar ----
 
-var intervalLabels = map[int]string{0: "关闭", 1: "每 1 小时", 6: "每 6 小时", 24: "每 24 小时"}
+// intervalLabel names an automatic sync's interval of h hours.
+func intervalLabel(h int) string {
+	switch h {
+	case 0:
+		return tr("关闭", "Off")
+	case 1:
+		return tr("每 1 小时", "Every hour")
+	}
+	return fmt.Sprintf(tr("每 %d 小时", "Every %d hours"), h)
+}
 
 func (s *Shiori) makeTray() {
-	s.syncItem = &mygo.MenuItem{Label: "立即同步", Accelerator: "Cmd+S", Click: func(*mygo.MenuItem, *mygo.Window) { go s.Sync(true) }}
+	s.syncItem = &mygo.MenuItem{Label: tr("立即同步", "Sync Now"), Accelerator: "Cmd+S", Click: func(*mygo.MenuItem, *mygo.Window) { go s.Sync(true) }}
 	s.statusItem = &mygo.MenuItem{Label: s.status, Disabled: true}
 	var auto []*mygo.MenuItem
 	for _, h := range settings.Intervals {
-		it := &mygo.MenuItem{Label: intervalLabels[h], Type: mygo.MenuItemRadio, Checked: s.settings.Get().Interval == h,
+		it := &mygo.MenuItem{Label: intervalLabel(h), Type: mygo.MenuItemRadio, Checked: s.settings.Get().Interval == h,
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				st := s.settings.Get()
 				st.Interval = h
@@ -356,12 +379,12 @@ func (s *Shiori) makeTray() {
 			s.syncItem,
 			s.statusItem,
 			mygo.Separator(),
-			{Label: "自动同步", Submenu: auto},
-			{Label: "打开笔记文件夹", Click: func(*mygo.MenuItem, *mygo.Window) { go s.OpenFolder() }},
-			{Label: "设置…", Accelerator: "Cmd+,", Click: func(*mygo.MenuItem, *mygo.Window) { go s.OpenSettings() }},
+			{Label: tr("自动同步", "Automatic Sync"), Submenu: auto},
+			{Label: tr("打开笔记文件夹", "Open Notes Folder"), Click: func(*mygo.MenuItem, *mygo.Window) { go s.OpenFolder() }},
+			{Label: tr("设置…", "Settings…"), Accelerator: "Cmd+,", Click: func(*mygo.MenuItem, *mygo.Window) { go s.OpenSettings() }},
 			updater.MenuItem(),
 			mygo.Separator(),
-			{Role: mygo.RoleQuit, Label: "退出 Shiori"},
+			{Role: mygo.RoleQuit, Label: tr("退出 Shiori", "Quit Shiori")},
 		}),
 	})
 	if err != nil {
@@ -391,9 +414,9 @@ func (s *Shiori) updateMenu() {
 	s.tray.SetToolTip(toolTip(mygo.App.Version(), status))
 	s.syncItem.SetEnabled(!syncing)
 	if syncing {
-		s.syncItem.SetLabel("正在同步…")
+		s.syncItem.SetLabel(tr("正在同步…", "Syncing…"))
 	} else {
-		s.syncItem.SetLabel("立即同步")
+		s.syncItem.SetLabel(tr("立即同步", "Sync Now"))
 	}
 	interval := s.settings.Get().Interval
 	for i, h := range settings.Intervals {

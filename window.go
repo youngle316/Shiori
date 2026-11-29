@@ -118,7 +118,7 @@ func (s *Shiori) settingsView(c *ui.Context) {
 				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, lucide.Bookmark()).FontSize(22).TextColor(tk.Text)
 					display.Text(c, "Shiori", display.TextProps{Heading: 3})
-					display.Text(c, "微信读书笔记 → Markdown", display.TextProps{Type: display.TextSecondary})
+					display.Text(c, tr("微信读书笔记 → Markdown", "WeRead notes → Markdown"), display.TextProps{Type: display.TextSecondary})
 				})
 				if !v.ready {
 					return
@@ -135,11 +135,11 @@ func (s *Shiori) settingsView(c *ui.Context) {
 
 func (s *Shiori) syncSection(c *ui.Context, tk *theme.Tokens) {
 	v := &s.view
-	section(c, tk, "同步", func() {
+	section(c, tk, tr("同步", "Sync"), func() {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			label := "立即同步"
+			label := tr("立即同步", "Sync Now")
 			if v.syncing {
-				label = "正在同步…"
+				label = tr("正在同步…", "Syncing…")
 			}
 			ready := v.hasKey && v.settings.Dir != ""
 			if action.Button(c, label, action.ButtonProps{Variant: action.Primary}).Disabled(v.syncing || !ready).Clicked() {
@@ -157,34 +157,35 @@ func (s *Shiori) syncSection(c *ui.Context, tk *theme.Tokens) {
 
 func (s *Shiori) keySection(c *ui.Context, tk *theme.Tokens) {
 	v := &s.view
-	section(c, tk, "微信读书 API Key", func() {
-		display.Text(c, "在微信读书 App「我 → 设置 → 微信读书 Skill」获取，或登录网页版后打开获取页面。Key 只存在本机钥匙串里。",
+	section(c, tk, tr("微信读书 API Key", "WeRead API Key"), func() {
+		display.Text(c, tr("在微信读书 App「我 → 设置 → 微信读书 Skill」获取，或登录网页版后打开获取页面。Key 只存在本机钥匙串里。",
+			"Get it in the WeRead app under Me → Settings → WeRead Skill, or open the key page after signing in to WeRead on the web. The key is kept only in this Mac's Keychain."),
 			display.TextProps{Type: display.TextSecondary, FontSize: tk.FontSizeSM})
 		ui.Row(c).Gap(8).Children(func() {
 			placeholder := "wrk-…"
 			if v.hasKey {
-				placeholder = "已保存，输入新的可替换"
+				placeholder = tr("已保存，输入新的可替换", "Saved. Enter a new one to replace it")
 			}
 			ui.Column(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
 				field.InputPassword(c.Key("key"), &v.keyInput, field.InputProps{Placeholder: placeholder}).Label("API Key")
 			})
-			if action.Button(c, "保存", action.ButtonProps{}).Disabled(strings.TrimSpace(v.keyInput) == "").Clicked() {
+			if action.Button(c, tr("保存", "Save"), action.ButtonProps{}).Disabled(strings.TrimSpace(v.keyInput) == "").Clicked() {
 				s.saveKey(v.keyInput)
 			}
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if action.Button(c, "打开获取页面", action.ButtonProps{}).Clicked() {
+			if action.Button(c, tr("打开获取页面", "Open Key Page"), action.ButtonProps{}).Clicked() {
 				go func() { _ = mygo.Shell.OpenExternal(KeyPage) }()
 			}
 			if v.hasKey {
-				label := "测试 Key"
+				label := tr("测试 Key", "Test Key")
 				if v.testing {
-					label = "测试中…"
+					label = tr("测试中…", "Testing…")
 				}
 				if action.Button(c, label, action.ButtonProps{}).Disabled(v.testing).Clicked() {
 					s.testKey()
 				}
-				if action.Button(c, "删除", action.ButtonProps{}).Clicked() {
+				if action.Button(c, tr("删除", "Delete"), action.ButtonProps{}).Clicked() {
 					s.saveKey("")
 				}
 			}
@@ -201,24 +202,25 @@ func (s *Shiori) keySection(c *ui.Context, tk *theme.Tokens) {
 
 func (s *Shiori) folderSection(c *ui.Context, tk *theme.Tokens) {
 	v := &s.view
-	section(c, tk, "笔记文件夹", func() {
-		display.Text(c, "每本书一个 Markdown 文件。同名的笔记会被接管：同步内容加在末尾，你写的内容不会被改动。",
+	section(c, tk, tr("笔记文件夹", "Notes Folder"), func() {
+		display.Text(c, tr("每本书一个 Markdown 文件。同名的笔记会被接管：同步内容加在末尾，你写的内容不会被改动。",
+			"One Markdown file per book. A note of the same name is taken over: the synced part goes at its end, and what you wrote is never changed."),
 			display.TextProps{Type: display.TextSecondary, FontSize: tk.FontSizeSM})
 		dir := v.settings.Dir
 		if dir == "" {
-			feedback.Alert(c, "还没有选择文件夹", feedback.AlertProps{Type: feedback.Warning})
+			feedback.Alert(c, tr("还没有选择文件夹", "No folder chosen yet"), feedback.AlertProps{Type: feedback.Warning})
 		} else {
 			display.Text(c, tildePath(dir), display.TextProps{}).TextColor(tk.Text)
 		}
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			if action.Button(c, "选择文件夹…", action.ButtonProps{}).Clicked() {
+			if action.Button(c, tr("选择文件夹…", "Choose Folder…"), action.ButtonProps{}).Clicked() {
 				s.chooseFolder()
 			}
-			if dir != "" && action.Button(c, "在访达中打开", action.ButtonProps{}).Clicked() {
+			if dir != "" && action.Button(c, tr("在访达中打开", "Show in Finder"), action.ButtonProps{}).Clicked() {
 				go s.OpenFolder()
 			}
 			for _, o := range v.octarines {
-				if o != dir && action.Button(c.Key(o), "用 Octarine 的 "+octarineName(o), action.ButtonProps{}).Clicked() {
+				if o != dir && action.Button(c.Key(o), tr("用 Octarine 的 ", "Use Octarine’s ")+octarineName(o), action.ButtonProps{}).Clicked() {
 					s.setDir(o)
 				}
 			}
@@ -235,10 +237,10 @@ func (s *Shiori) folderSection(c *ui.Context, tk *theme.Tokens) {
 
 func (s *Shiori) autoSection(c *ui.Context, tk *theme.Tokens) {
 	v := &s.view
-	section(c, tk, "自动同步", func() {
+	section(c, tk, tr("自动同步", "Automatic Sync"), func() {
 		labels := make([]string, len(settings.Intervals))
 		for i, h := range settings.Intervals {
-			labels[i] = intervalLabels[h]
+			labels[i] = intervalLabel(h)
 		}
 		before := v.interval
 		action.Segmented(c.Key("interval"), &v.interval, labels, action.SegmentedProps{}).AlignSelf(ui.Start)
@@ -253,9 +255,9 @@ func (s *Shiori) autoSection(c *ui.Context, tk *theme.Tokens) {
 			}
 		}
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "开机时启动 Shiori").Grow(1).TextColor(tk.Text)
+			ui.Text(c, tr("开机时启动 Shiori", "Open Shiori at login")).Grow(1).TextColor(tk.Text)
 			login := v.login
-			choice.Switch(c.Key("login"), &v.login, choice.SwitchProps{}).Label("开机时启动 Shiori")
+			choice.Switch(c.Key("login"), &v.login, choice.SwitchProps{}).Label(tr("开机时启动 Shiori", "Open Shiori at login"))
 			if login != v.login {
 				if err := s.SetOpenAtLogin(v.login); err != nil {
 					v.login = login
@@ -268,14 +270,14 @@ func (s *Shiori) autoSection(c *ui.Context, tk *theme.Tokens) {
 
 func (s *Shiori) aboutSection(c *ui.Context, tk *theme.Tokens) {
 	v := &s.view
-	section(c, tk, "关于", func() {
+	section(c, tk, tr("关于", "About"), func() {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "Shiori "+v.version).TextColor(tk.Text)
 			if v.newer != "" {
-				display.Tag(c, v.newer+" 可更新", display.TagProps{Color: display.TagSuccess})
+				display.Tag(c, v.newer+tr(" 可更新", " available"), display.TagProps{Color: display.TagSuccess})
 			}
 			ui.Spacer(c)
-			if mygo.Updater.Enabled() && action.Button(c, "检查更新…", action.ButtonProps{}).Clicked() {
+			if mygo.Updater.Enabled() && action.Button(c, tr("检查更新…", "Check for Updates…"), action.ButtonProps{}).Clicked() {
 				updater.CheckForUpdates()
 			}
 		})
@@ -303,9 +305,9 @@ func (s *Shiori) saveKey(key string) {
 				v.keyMsg, v.keyErr = err.Error(), true
 				return
 			}
-			v.keyInput, v.keyMsg, v.keyErr = "", "已保存", false
+			v.keyInput, v.keyMsg, v.keyErr = "", tr("已保存", "Saved"), false
 			if key == "" {
-				v.keyMsg = "已删除"
+				v.keyMsg = tr("已删除", "Deleted")
 			}
 			s.load()
 			if key != "" {
@@ -338,7 +340,7 @@ func (s *Shiori) chooseFolder() {
 	win, dir := s.main, s.view.settings.Dir
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent: win, Title: "选择笔记文件夹", DefaultPath: dir, ButtonLabel: "选择",
+			Parent: win, Title: tr("选择笔记文件夹", "Choose the Notes Folder"), DefaultPath: dir, ButtonLabel: tr("选择", "Choose"),
 			Directory: true, CreateDirectories: true,
 		})
 		if err != nil || len(paths) == 0 {
@@ -358,5 +360,5 @@ func (s *Shiori) setDir(dir string) {
 		v.formMsg, v.formErr = err.Error(), true
 		return
 	}
-	v.settings, v.formMsg, v.formErr = saved, "已保存", false
+	v.settings, v.formMsg, v.formErr = saved, tr("已保存", "Saved"), false
 }
