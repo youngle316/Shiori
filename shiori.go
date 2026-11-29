@@ -45,6 +45,7 @@ type Shiori struct {
 	statusItem *mygo.MenuItem
 	autoItems  []*mygo.MenuItem
 	main       *mygo.Window
+	board      *Whiteboard
 
 	// The state of the settings window's view, read and changed on the
 	// main thread only.
@@ -379,6 +380,7 @@ func (s *Shiori) makeTray() {
 			s.syncItem,
 			s.statusItem,
 			mygo.Separator(),
+			{Label: tr("打开白板", "Open Whiteboard"), Accelerator: "Cmd+B", Click: func(*mygo.MenuItem, *mygo.Window) { s.board.open() }},
 			{Label: tr("自动同步", "Automatic Sync"), Submenu: auto},
 			{Label: tr("打开笔记文件夹", "Open Notes Folder"), Click: func(*mygo.MenuItem, *mygo.Window) { go s.OpenFolder() }},
 			{Label: tr("设置…", "Settings…"), Accelerator: "Cmd+,", Click: func(*mygo.MenuItem, *mygo.Window) { go s.OpenSettings() }},
