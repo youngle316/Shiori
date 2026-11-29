@@ -266,3 +266,36 @@ func yamlString(v string) string {
 	}
 	return fmt.Sprintf("%q", v)
 }
+
+// Field returns the first value of key in note's front matter, "" if none.
+func Field(note []byte, key string) string {
+	fm, _, ok := splitFrontMatter(strings.ReplaceAll(string(note), "\r\n", "\n"))
+	if !ok {
+		return ""
+	}
+	if v := values(fm, key); len(v) > 0 {
+		return v[0]
+	}
+	return ""
+}
+
+// Body returns note without its front matter.
+func Body(note []byte) string {
+	_, body, _ := splitFrontMatter(strings.ReplaceAll(string(note), "\r\n", "\n"))
+	return body
+}
+
+// Block returns the part of note Shiori owns, markers included; ok is
+// false when note has no start marker. A start without an end runs to
+// the end of the note.
+func Block(note string) (block string, ok bool) {
+	i := strings.Index(note, startMarker)
+	if i < 0 {
+		return "", false
+	}
+	rest := note[i:]
+	if j := strings.Index(rest, endMarker); j >= 0 {
+		return rest[:j+len(endMarker)], true
+	}
+	return rest, true
+}
