@@ -142,6 +142,7 @@ export function Canvas() {
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         onConnect={(c) => {
+          if (c.source === c.target) return
           workspace.getState().connect(c.source, c.target)
           const last = workspace.getState().board?.edges.at(-1)
           if (last) setNewEdge(last.id)

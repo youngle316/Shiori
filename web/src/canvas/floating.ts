@@ -4,7 +4,8 @@ import { Position, type InternalNode } from '@xyflow/react'
 // crosses each node's border, so edges need no handle ids and follow cards around.
 
 function size(node: InternalNode) {
-  return { w: node.measured.width ?? 0, h: node.measured.height ?? 0 }
+  // Before its first measure a node has no size yet: never divide by 0.
+  return { w: node.measured.width || node.width || 1, h: node.measured.height || node.height || 1 }
 }
 
 function intersection(node: InternalNode, other: InternalNode) {
