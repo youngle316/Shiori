@@ -71,6 +71,8 @@ export const Whiteboard = {
   board: bind<[string], BoardData>("Whiteboard.Board", (id: string) => [id]),
   /** Boards returns the boards. */
   boards: bind<[], Summary[]>("Whiteboard.Boards", () => []),
+  /** CloseWindow closes the whiteboard window: the page saved everything. */
+  closeWindow: bind<[], void>("Whiteboard.CloseWindow", () => []),
   /** CreateBoard makes an empty board named name. */
   createBoard: bind<[string], BoardData>("Whiteboard.CreateBoard", (name: string) => [name]),
   /** CreateNote makes an empty note named title in folder. */
@@ -79,6 +81,8 @@ export const Whiteboard = {
   deleteBoard: bind<[string], void>("Whiteboard.DeleteBoard", (id: string) => [id]),
   /** Folders returns the folders of the Octarine folder. */
   folders: bind<[], string[]>("Whiteboard.Folders", () => []),
+  /** KeepWindow keeps the window open: a note has edits waiting on a choice. */
+  keepWindow: bind<[], void>("Whiteboard.KeepWindow", () => []),
   /** LastFolder is the folder of the last note created, "" for the top. */
   lastFolder: bind<[], string>("Whiteboard.LastFolder", () => []),
   /** Note returns the note at path with its full text and version. */
@@ -107,4 +111,9 @@ export const Whiteboard = {
 export const events = {
   /** NotesChanged tells the whiteboard which notes changed on disk. */
   notesChanged: event<string[]>("notes:changed"),
+  /**
+   * WindowClosing asks the whiteboard to save before its window closes; it
+   * answers with CloseWindow, or KeepWindow to stay open.
+   */
+  windowClosing: event<{}>("window:closing"),
 } as const;

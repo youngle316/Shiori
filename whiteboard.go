@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/youngle316/shiori/internal/board"
@@ -23,6 +24,13 @@ import (
 
 // NotesChanged tells the whiteboard which notes changed on disk.
 var NotesChanged = mygo.NewEvent[[]string]("notes:changed")
+
+// WindowClosing asks the whiteboard to save before its window closes; it
+// answers with CloseWindow, or KeepWindow to stay open.
+var WindowClosing = mygo.NewEvent[struct{}]("window:closing")
+
+// How long a close waits for the page to save before closing anyway.
+const closeWait = 5 * time.Second
 
 // Whiteboard is what the whiteboard page calls. Its errors start with a
 // code the page tells apart: "nofolder", "conflict", "managed",
@@ -34,6 +42,18 @@ type Whiteboard struct {
 	mu     sync.Mutex
 	win    *mygo.Window
 	cancel context.CancelFunc // stops the watch of the open window
+	asked  *time.Timer        // a close waiting on the page
+	closes bool               // the page saved: let the close through
+	quit   bool               // a quit is closing the windows
+	then   bool               // quit once the window closed
+
+	watchQuit sync.Once
+}
+
+func (w *Whiteboard) setQuit(q bool) {
+	w.mu.Lock()
+	w.quit = q
+	w.mu.Unlock()
 }
 
 func (w *Whiteboard) vault() (*vault.Vault, error) {
@@ -265,6 +285,11 @@ func (w *Whiteboard) open() {
 			ctx, cancel := context.WithCancel(context.Background())
 			w.cancel = cancel
 			go w.watch(ctx, win)
+			win.OnClose(func(e *mygo.CloseEvent) { w.closing(win, e) })
+			w.watchQuit.Do(func() {
+				mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { w.setQuit(true) })
+				mygo.App.OnQuitCanceled(func() { w.setQuit(false) })
+			})
 			win.OnClosed(func() {
 				cancel()
 				mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
@@ -274,6 +299,59 @@ func (w *Whiteboard) open() {
 		w.win.Show()
 		mygo.App.Focus()
 	})
+}
+
+// closing holds the close of win until the page saved what it holds: a
+// note typed into a moment ago, a card just moved. A page that does not
+// answer is closed all the same, after closeWait.
+func (w *Whiteboard) closing(win *mygo.Window, e *mygo.CloseEvent) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closes || e.DefaultPrevented() {
+		w.closes = false
+		return
+	}
+	e.PreventDefault()
+	// This stops the quit; it goes on once the page saved.
+	w.then = w.then || w.quit
+	if w.asked != nil {
+		return // already asked
+	}
+	if WindowClosing.Emit(win, struct{}{}) != nil {
+		go w.CloseWindow() // no page to ask
+		return
+	}
+	w.asked = time.AfterFunc(closeWait, func() { w.CloseWindow() })
+}
+
+// CloseWindow closes the whiteboard window: the page saved everything.
+func (w *Whiteboard) CloseWindow() {
+	w.mu.Lock()
+	win := w.win
+	if w.asked != nil {
+		w.asked.Stop()
+		w.asked = nil
+	}
+	w.closes = true
+	quit := w.then
+	w.then = false
+	w.mu.Unlock()
+	if quit {
+		mygo.App.Quit()
+	} else if win != nil && !win.IsDestroyed() {
+		win.Close()
+	}
+}
+
+// KeepWindow keeps the window open: a note has edits waiting on a choice.
+func (w *Whiteboard) KeepWindow() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.then = false
+	if w.asked != nil {
+		w.asked.Stop()
+		w.asked = nil
+	}
 }
 
 // watch tells win of the notes that change until ctx ends.
