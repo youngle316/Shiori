@@ -56,6 +56,7 @@ export function createSession(o: SessionOptions) {
      * what it shows, as after its own save.
      */
     async load(background = false) {
+      if (!background) detached = false // shown again (React may mount twice)
       const n = await o.read()
       if (background && state !== 'saved') return n
       note = n
