@@ -123,6 +123,16 @@ func ID(note []byte) string {
 	return v[0]
 }
 
+// Author returns the Author in note's front matter, its items joined by
+// spaces; "" if none.
+func Author(note []byte) string {
+	fm, _, ok := splitFrontMatter(strings.ReplaceAll(string(note), "\r\n", "\n"))
+	if !ok {
+		return ""
+	}
+	return strings.Join(values(fm, keyAuthor), " ")
+}
+
 // splitFrontMatter splits text into the lines of its front matter and
 // the rest; ok is false when it has none.
 func splitFrontMatter(text string) (fm []string, body string, ok bool) {

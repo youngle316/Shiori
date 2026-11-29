@@ -93,13 +93,13 @@ func (s *Shiori) load() {
 			}
 			v.settings, v.hasKey, v.status, v.failed, v.syncing = st, hasKey, status, failed, syncing
 			v.version, v.newer, v.octarines = mygo.App.Version(), updater.AvailableVersion(), octarines
+			for i, h := range settings.Intervals {
+				if h == st.Interval {
+					v.interval = i // as the menu may have changed it
+				}
+			}
 			if !v.ready {
 				v.login, v.ready = login, true
-				for i, h := range settings.Intervals {
-					if h == st.Interval {
-						v.interval = i
-					}
-				}
 			}
 		})
 	}()
