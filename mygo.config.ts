@@ -7,7 +7,7 @@ import pkg from "./package.json" with { type: "json" };
 // UPDATE_PUBLIC_KEY: the contents of mygo-update.pub (`go tool mygo keygen`).
 // The private key stays out of the repository, in the MYGO_UPDATER_PRIVATE_KEY
 // secret: apps accept only updates signed with it.
-const UPDATE_PUBLIC_KEY = "";
+const UPDATE_PUBLIC_KEY = "q/3L8eaorAa/Sa1ZamCChbfaOdwujYjdrAUiRKlisIc=";
 // SIGNING_IDENTITY: the Apple Development certificate of the Personal Team,
 // as `security find-identity -v -p codesigning` prints it. Every version
 // must be signed with it, or macOS asks again for the Keychain item.
