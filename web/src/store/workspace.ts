@@ -33,6 +33,8 @@ export interface Workspace {
   setEdgeLabel(id: string, label: string): void
   removeEdges(ids: string[]): void
   boardsOf(path: string): Summary[]
+  /** Shows a note as it now is on disk, after the editor saved it. */
+  putNote(note: Note): void
   /** Saves the open board now, if it has unsaved changes. */
   flush(): Promise<void>
 }
@@ -170,6 +172,10 @@ export function createWorkspace(api: Api, delay = 600): StoreApi<Workspace> {
     removeEdges(ids) {
       const gone = new Set(ids)
       get().update((b) => ({ ...b, edges: b.edges.filter((e) => !gone.has(e.id)) }))
+    },
+
+    putNote(note) {
+      set((s) => ({ notes: { ...s.notes, [note.path]: { ...note, content: '' } } }))
     },
 
     boardsOf(path) {

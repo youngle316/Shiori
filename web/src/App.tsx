@@ -5,14 +5,19 @@ import { isMyGo } from 'mygo-runtime'
 import { events } from './mygo'
 import { Sidebar } from './components/Sidebar'
 import { Toaster } from './components/ui/sonner'
+import { toast } from 'sonner'
 import { tr } from './lib/i18n'
 import { errorCode } from './lib/errors'
 import { useWorkspace, workspace } from './store/workspace'
 import { Canvas } from './canvas/Canvas'
+import { Editor } from './editor/Editor'
+import { NewNoteDialog } from './editor/NewNoteDialog'
+import { useUi } from './store/ui'
 
 export function App() {
   const board = useWorkspace((s) => s.board)
   const error = useWorkspace((s) => s.error)
+  const editing = useUi((s) => s.editing)
 
   useEffect(() => {
     const ws = workspace.getState()
@@ -28,6 +33,10 @@ export function App() {
     window.addEventListener('beforeunload', save)
     return () => { off(); window.removeEventListener('beforeunload', save) }
   }, [])
+
+  useEffect(() => {
+    if (error && errorCode(error) !== 'nofolder') toast.error(error)
+  }, [error])
 
   if (error && errorCode(error) === 'nofolder') {
     return (
@@ -49,7 +58,9 @@ export function App() {
             </div>
           )}
         </main>
+        {editing && <Editor key={editing} path={editing} />}
       </div>
+      <NewNoteDialog />
       <Toaster position="bottom-center" />
     </ReactFlowProvider>
   )
