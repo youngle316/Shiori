@@ -1,0 +1,5 @@
+node_modules/
+/build/
+/.mygo/
+mygo_windows_*.syso
+/.amp/in/
