@@ -30,9 +30,17 @@ function decorate(view: EditorView): DecorationSet {
 /** Keeps the part Shiori syncs as it is, and greys it: the next sync would replace any change. */
 export function protectManaged(): Extension {
   return [
+    // A change that reaches into the block is dropped whole: cut in two,
+    // its part outside would go through alone, a deletion without its
+    // text. Typing right before or after the block is fine.
     EditorState.changeFilter.of((tr) => {
       const r = managedRange(tr.startState.doc.toString())
-      return r ? [r[0], r[1]] : true
+      if (!r) return true
+      let touches = false
+      tr.changes.iterChangedRanges((from, to) => {
+        if (from === to ? from > r[0] && from < r[1] : from < r[1] && to > r[0]) touches = true
+      })
+      return !touches
     }),
     ViewPlugin.fromClass(class {
       decorations: DecorationSet

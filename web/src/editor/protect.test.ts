@@ -25,6 +25,17 @@ describe('protectManaged', () => {
     const s = state()
     expect(s.update({ changes: { from: 0, to: doc.length } }).state.doc.toString()).toContain('> quote')
   })
+  it('drops a change reaching into the block whole, not just its part inside', () => {
+    const s = state()
+    const at = doc.indexOf('quote')
+    expect(s.update({ changes: { from: at, to: doc.length, insert: 'x' } }).state.doc.toString()).toBe(doc)
+  })
+  it('lets typing right after the block through, when the note ends with it', () => {
+    const ends = 'mine\n<!-- shiori:start x -->\n> q\n<!-- shiori:end -->'
+    const s = EditorState.create({ doc: ends, extensions: protectManaged() })
+    expect(s.update({ changes: { from: ends.length, insert: '\nmore' } }).state.doc.toString()).toBe(ends + '\nmore')
+    expect(s.update({ changes: { from: 5, insert: 'x' } }).state.doc.toString()).toBe('mine\nx<!-- shiori:start x -->\n> q\n<!-- shiori:end -->')
+  })
   it('keeps edits outside the block', () => {
     const s = state()
     const next = s.update({ changes: { from: 0, to: 4, insert: 'yours' } }).state.doc.toString()
