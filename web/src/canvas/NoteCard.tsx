@@ -2,6 +2,7 @@ import { NodeResizer, NodeToolbar, Position, type NodeProps } from '@xyflow/reac
 import { AlertTriangle, CloudOff, ExternalLink, Layers, X } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { tr } from '../lib/i18n'
+import { toast } from 'sonner'
 import { Whiteboard } from '../mygo'
 import { useWorkspace, workspace } from '../store/workspace'
 import { Handles } from './Handles'
@@ -19,7 +20,7 @@ export function NoteCard({ id, data, selected }: NodeProps<BoardNode>) {
   const missing = loaded && !note
   const title = note?.title ?? path.split('/').pop()?.replace(/\.md$/i, '') ?? ''
   // Notes are written in Octarine (the app that opens .md files); the board only shows them.
-  const open = () => { if (note && !note.unavailable) void Whiteboard.revealNote(path) }
+  const open = () => { if (note && !note.unavailable) Whiteboard.revealNote(path).catch((e) => toast.error((e as Error).message)) }
 
   return (
     <>

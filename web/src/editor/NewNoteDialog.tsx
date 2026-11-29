@@ -33,7 +33,7 @@ export function NewNoteDialog() {
       workspace.getState().putNote(note)
       workspace.getState().dropNote({ path: note.path }, at)
       useUi.getState().create(null)
-      void Whiteboard.revealNote(note.path)
+      Whiteboard.revealNote(note.path).catch((e) => toast.error((e as Error).message))
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
