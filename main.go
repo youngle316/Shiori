@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
+	"github.com/youngle316/shiori/internal/settings"
 )
 
 func main() {
@@ -24,6 +25,16 @@ func main() {
 		return
 	}
 	s := &Shiori{}
+	s.board = &Whiteboard{dir: func() string {
+		if s.settings == nil {
+			return ""
+		}
+		return s.settings.Get().Dir
+	}}
+	if dir, err := settings.Dir(); err == nil {
+		s.board.conf = dir
+	}
+	mygo.Bind(s.board)
 	mygo.App.OnSecondInstance(func([]string, string) { go s.OpenSettings() })
 	// Checks GitHub Releases in the background and offers new versions;
 	// builds without updates (development, no public key) never check.
