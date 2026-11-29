@@ -1,0 +1,15 @@
+{
+  "name": "shiori",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "dev": "mygo dev",
+    "build": "mygo build",
+    "generate": "mygo generate"
+  },
+  "devDependencies": {
+    "mygo-cli": "0.10.0"
+  }
+}
