@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- A whiteboard for your Octarine notes: choose **打开白板** (⌘B) in the menu bar. Drag notes onto boards as cards, connect them with labeled lines, and group them in sections. A note can sit on several boards.
+- Edit a note's Markdown beside the board, or create a new note from it. Saves only when the note has not changed elsewhere since you opened it, and never touches the part Shiori syncs from WeRead. Shiori cannot delete notes.
+- Boards are JSON Canvas files in the Octarine folder (`.shiori/boards/`), so they sync with iCloud. Cards follow notes that are moved or renamed.
+
 ## 0.2.0
 
 - Shiori speaks your Mac's language: Chinese if you read Chinese, English otherwise. The update window and "Check for Updates…" follow it too. The notes it writes are unchanged.
