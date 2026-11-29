@@ -388,6 +388,7 @@ func (s *Shiori) updateMenu() {
 	status, syncing := s.status, s.syncing
 	s.mu.Unlock()
 	s.statusItem.SetLabel(status)
+	s.tray.SetToolTip(toolTip(mygo.App.Version(), status))
 	s.syncItem.SetEnabled(!syncing)
 	if syncing {
 		s.syncItem.SetLabel("正在同步…")
@@ -398,6 +399,19 @@ func (s *Shiori) updateMenu() {
 	for i, h := range settings.Intervals {
 		s.autoItems[i].SetChecked(h == interval)
 	}
+}
+
+// toolTip is the menu bar icon's hover text: the app, its version and what
+// the sync last did.
+func toolTip(version, status string) string {
+	tip := "Shiori"
+	if version != "" {
+		tip += " " + version
+	}
+	if status = strings.TrimSpace(status); status != "" {
+		tip += "\n" + status
+	}
+	return tip
 }
 
 // trayIcon draws a bookmark as a 32×32 template image, which macOS tints

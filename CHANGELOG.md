@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Hover over the menu bar icon to see Shiori's version and what the last sync did.
+
 ## 0.1.0
 
 First release.
