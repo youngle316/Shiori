@@ -1,5 +1,5 @@
-// Package vault reads and writes the notes of an Octarine folder for the
-// whiteboard. It never deletes a note: there is no function that could.
+// Package vault reads the notes of an Octarine folder for the whiteboard,
+// and creates new empty ones. It never changes or deletes an existing note.
 package vault
 
 import (
