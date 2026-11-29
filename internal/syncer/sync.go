@@ -254,6 +254,8 @@ type dirIndex struct {
 	dir string
 	// byID is the note of each book, by its WeReadID.
 	byID map[string]string
+	// loose are the notes of no book yet, the user's own.
+	loose []string
 }
 
 // indexDir reads the WeReadID of every note in dir.
@@ -272,35 +274,85 @@ func indexDir(dir string) (*dirIndex, error) {
 			if _, dup := idx.byID[id]; !dup {
 				idx.byID[id] = p
 			}
+		} else {
+			idx.loose = append(idx.loose, p)
 		}
 	}
 	return idx, nil
 }
 
-// pathFor chooses the note of a book that has none yet: the note named
-// after it, which Shiori adopts when it belongs to no other book, else a
-// new name.
+// pathFor chooses the note of a book that has none yet. It adopts a note
+// of the user's named after the book: by its short title or its full
+// title, or by the start of its title ("每日斯多葛" for
+// "每日斯多葛366次对智慧…"). Else it names a new note after the short
+// title, then with the author, then with the book's ID.
 func (idx *dirIndex) pathFor(b *notes.Book, taken map[string]bool) string {
-	base := FileName(b.Title)
-	if base == "" {
-		base = b.ID
+	short := FileName(ShortTitle(b.Title))
+	if short == "" {
+		short = b.ID
 	}
-	candidates := []string{base}
-	if b.Author != "" {
-		candidates = append(candidates, FileName(b.Title+" - "+b.Author))
-	}
-	candidates = append(candidates, FileName(b.Title+" "+b.ID))
-	for _, c := range candidates {
+	// The user's own note of the book, by its name.
+	for _, c := range []string{short, FileName(b.Title)} {
 		p := filepath.Join(idx.dir, c+".md")
-		if taken[strings.ToLower(p)] {
+		if c == "" || taken[strings.ToLower(p)] {
 			continue
 		}
-		data := read(p)
-		if data == nil || notes.ID(data) == "" {
+		if data := read(p); data != nil && notes.ID(data) == "" {
 			return p
 		}
 	}
-	return filepath.Join(idx.dir, FileName(b.Title+" "+b.ID)+".md")
+	if p := idx.prefixNote(b.Title, taken); p != "" {
+		return p
+	}
+	// A new note.
+	names := []string{short}
+	if b.Author != "" {
+		names = append(names, FileName(short+" - "+b.Author))
+	}
+	for _, c := range names {
+		p := filepath.Join(idx.dir, c+".md")
+		if !taken[strings.ToLower(p)] && read(p) == nil {
+			return p
+		}
+	}
+	return filepath.Join(idx.dir, FileName(short+" "+b.ID)+".md")
+}
+
+// minPrefix is the fewest characters of a title a note's name must have
+// to be taken for the book's.
+const minPrefix = 4
+
+// prefixNote returns the user's note whose name starts the title, the
+// longest of them, "" if none.
+func (idx *dirIndex) prefixNote(title string, taken map[string]bool) string {
+	title = FileName(title)
+	best, bestLen := "", 0
+	for _, p := range idx.loose {
+		if taken[strings.ToLower(p)] {
+			continue
+		}
+		name := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+		n := utf8.RuneCountInString(name)
+		if n >= minPrefix && n > bestLen && strings.HasPrefix(strings.ToLower(title), strings.ToLower(name)) {
+			best, bestLen = p, n
+		}
+	}
+	return best
+}
+
+// ShortTitle drops a title's notes: what follows its first "(", "（",
+// "[" or "【", when something is left before it. It keeps what follows a
+// colon, which may be the subtitle or the title after a series' name
+// ("作家榜名著：月亮与六便士").
+func ShortTitle(title string) string {
+	title = strings.TrimSpace(title)
+	cut := len(title)
+	for _, sep := range []string{"（", "(", "【", "["} {
+		if i := strings.Index(title, sep); i > 0 && i < cut && utf8.RuneCountInString(strings.TrimSpace(title[:i])) >= 2 {
+			cut = i
+		}
+	}
+	return strings.TrimSpace(title[:cut])
 }
 
 // FileName makes a title a file name: without the characters macOS,

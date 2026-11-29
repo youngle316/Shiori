@@ -274,3 +274,40 @@ func TestBigCover(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestShortTitle(t *testing.T) {
+	for in, want := range map[string]string{
+		"苏东坡新传（豆瓣评分9.7，全新增订版）":                                      "苏东坡新传",
+		"掌控习惯：如何养成好习惯并戒除坏习惯（新版）":                                    "掌控习惯：如何养成好习惯并戒除坏习惯",
+		"作家榜名著：月亮与六便士":                                              "作家榜名著：月亮与六便士",
+		"TypeScript in 50 Lessons (Stefan Baumgartner) (Z-Library)": "TypeScript in 50 Lessons",
+		"每日斯多葛366次对智慧、毅力和生活艺术的沉思":                                   "每日斯多葛366次对智慧、毅力和生活艺术的沉思",
+		"（序）开头就是括号":                                                 "（序）开头就是括号",
+		"我（一）":                                                      "我（一）",
+	} {
+		if got := ShortTitle(in); got != want {
+			t.Errorf("ShortTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRunAdoptsByTitlePrefix(t *testing.T) {
+	dir, statePath := setup(t)
+	f := newFake()
+	f.books[0].Book.Title = "每日斯多葛366次对智慧、毅力和生活艺术的沉思"
+	os.WriteFile(filepath.Join(dir, "每日斯多葛.md"), []byte("我的笔记\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "每日.md"), []byte("too short to count\n"), 0o644)
+	if _, err := Run(context.Background(), f, Options{Dir: dir, StatePath: statePath, Now: clock}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(read(filepath.Join(dir, "每日斯多葛.md"))), "<!-- shiori:start") {
+		t.Error("did not adopt the note named by the start of the title")
+	}
+	if string(read(filepath.Join(dir, "每日.md"))) != "too short to count\n" {
+		t.Error("adopted a note whose name is too short")
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 3 { // the two notes, and A／B： Test？
+		t.Errorf("files %v", entries)
+	}
+}
