@@ -228,3 +228,16 @@ func TestValues(t *testing.T) {
 		t.Errorf("single quoted %v", v)
 	}
 }
+
+func TestRenderClampsStars(t *testing.T) {
+	out := RenderBlock(&Book{Reviews: []Review{{Content: "a", Stars: 9}, {Content: "b", Stars: -3}}})
+	if !strings.Contains(out, "★★★★★\n\na") || strings.Contains(out, "☆\n\nb") {
+		t.Errorf("got\n%s", out)
+	}
+}
+
+func TestAuthor(t *testing.T) {
+	if a := Author([]byte("---\nAuthor:\n  - A\n  - B\n---\n")); a != "A B" {
+		t.Errorf("Author = %q", a)
+	}
+}

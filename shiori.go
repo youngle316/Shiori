@@ -69,6 +69,14 @@ func (s *Shiori) start() error {
 		s.status = "上次同步：" + when(s.lastSync)
 	}
 	s.makeTray()
+	// A quit stops a sync between two books; each note is written whole.
+	mygo.App.OnQuit(func() {
+		s.mu.Lock()
+		if s.cancel != nil {
+			s.cancel()
+		}
+		s.mu.Unlock()
+	})
 	go s.autoSync()
 	if !s.HasKey() || s.settings.Get().Dir == "" {
 		s.OpenSettings()
@@ -138,23 +146,24 @@ func (s *Shiori) Sync(manual bool) {
 	cancel()
 
 	summary, failed := summarize(res, err)
+	status := summary
+	if !failed {
+		status = "上次同步：" + when(time.Now()) + " · " + summary
+	}
 	s.mu.Lock()
 	s.syncing, s.cancel = false, nil
+	s.status, s.failed = status, failed
 	s.tried = time.Now()
 	if err == nil {
 		s.lastSync = s.tried
 		s.saveLastSync(s.lastSync)
 	}
-	// An automatic sync that fails as the one before did says so once.
-	repeated := failed && beforeFailed && before == summary
 	s.mu.Unlock()
+	s.updateMenu()
 
-	status := summary
-	if !failed {
-		status = "上次同步：" + when(time.Now()) + " · " + summary
-	}
-	s.setStatus(status, failed)
-	changed := res != nil && (len(res.Created)+len(res.Updated) > 0 || len(res.Failed) > 0)
+	// A sync that fails as the one before did says so once.
+	repeated := failed && beforeFailed && before == summary
+	changed := res != nil && len(res.Created)+len(res.Updated) > 0
 	if manual || failed && !repeated || changed {
 		s.notify(summary, res, failed)
 	}
@@ -254,7 +263,7 @@ func (s *Shiori) autoSync() {
 	for {
 		h := s.settings.Get().Interval
 		s.mu.Lock()
-		due := h > 0 && !s.syncing && time.Since(s.tried) >= time.Duration(h)*time.Hour
+		due := h > 0 && !s.syncing && time.Since(s.tried) >= time.Duration(h)*time.Hour && s.settings.Get().Dir != ""
 		s.mu.Unlock()
 		if due && s.HasKey() {
 			s.Sync(false)

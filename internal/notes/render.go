@@ -19,7 +19,7 @@ func RenderBlock(b *Book) string {
 		if len(s.Entries) == 0 {
 			continue
 		}
-		w.WriteString("\n" + heading(s.Level) + " " + oneLine(s.Title) + "\n")
+		w.WriteString("\n" + heading(s.Level) + " " + oneLine(clean(s.Title)) + "\n")
 		for _, e := range s.Entries {
 			w.WriteString("\n")
 			if e.Quote != "" {
@@ -37,8 +37,8 @@ func RenderBlock(b *Book) string {
 		w.WriteString("\n## 书评\n")
 		for _, r := range b.Reviews {
 			w.WriteString("\n")
-			if r.Stars > 0 {
-				w.WriteString(strings.Repeat("★", r.Stars) + strings.Repeat("☆", 5-r.Stars) + "\n\n")
+			if stars := min(max(r.Stars, 0), 5); stars > 0 {
+				w.WriteString(strings.Repeat("★", stars) + strings.Repeat("☆", 5-stars) + "\n\n")
 			}
 			w.WriteString(clean(r.Content) + "\n")
 		}

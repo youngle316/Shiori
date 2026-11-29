@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -107,6 +109,12 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 	}
 	var jobs []job
 	taken := map[string]bool{} // the notes books have, by lower-case path
+	for _, p := range idx.unreadable {
+		taken[strings.ToLower(p)] = true
+	}
+	for _, p := range idx.byID {
+		taken[strings.ToLower(p)] = true
+	}
 	for _, nb := range books {
 		id := nb.ID()
 		if opts.Book != "" && id != opts.Book {
@@ -115,7 +123,7 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 		path := ""
 		if p, ok := idx.byID[id]; ok {
 			path = p
-		} else if s, ok := st.Books[id]; ok && s.Path != "" && notes.ID(read(s.Path)) == id {
+		} else if s, ok := st.Books[id]; ok && s.Path != "" && inDir(opts.Dir, s.Path) && notes.ID(read(s.Path)) == id {
 			path = s.Path
 		}
 		if path != "" {
@@ -131,9 +139,16 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 		jobs = append(jobs, job{nb, path})
 	}
 
+	// Whatever ends the sync, it remembers what it wrote.
+	save := func() error {
+		if opts.DryRun || opts.StatePath == "" {
+			return nil
+		}
+		return saveState(opts.StatePath, st)
+	}
 	for i, j := range jobs {
 		if err := ctx.Err(); err != nil {
-			return res, err
+			return res, errors.Join(err, save())
 		}
 		id := j.nb.ID()
 		title := strings.TrimSpace(j.nb.Book.Title)
@@ -145,8 +160,8 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 		}
 		b, err := fetch(ctx, api, j.nb)
 		if err != nil {
-			if errors.Is(err, weread.ErrUnauthorized) || errors.Is(err, weread.ErrUpgradeRequired) || ctx.Err() != nil {
-				return res, err
+			if fatal(err) || ctx.Err() != nil {
+				return res, errors.Join(err, save())
 			}
 			res.Failed = append(res.Failed, BookError{title, err})
 			continue
@@ -156,10 +171,18 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 		}
 		path := j.path
 		if path == "" {
-			path = idx.pathFor(b, taken)
+			if path = idx.pathFor(b, taken); path == "" {
+				res.Failed = append(res.Failed, BookError{title, errors.New("no free file name")})
+				continue
+			}
 			taken[strings.ToLower(path)] = true
 		}
-		old := read(path)
+		old, err := readNote(path)
+		if err != nil {
+			// Never take a note it cannot read for a missing one.
+			res.Failed = append(res.Failed, BookError{title, err})
+			continue
+		}
 		if old == nil && b.Empty() {
 			// A book with nothing to write gets no note.
 			st.Books[id] = bookState{Sort: int64(j.nb.Sort)}
@@ -179,7 +202,7 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 			res.Unchanged++
 		} else {
 			if !opts.DryRun {
-				if err := writeFile(path, next); err != nil {
+				if err := writeNote(path, next, old == nil); err != nil {
 					res.Failed = append(res.Failed, BookError{title, err})
 					continue
 				}
@@ -193,10 +216,8 @@ func Run(ctx context.Context, api API, opts Options) (*Result, error) {
 		}
 		st.Books[id] = bookState{Path: path, Sort: int64(j.nb.Sort), Highlights: h}
 	}
-	if !opts.DryRun && opts.StatePath != "" {
-		if err := saveState(opts.StatePath, st); err != nil {
-			return res, err
-		}
+	if err := save(); err != nil {
+		return res, err
 	}
 	return res, nil
 }
@@ -256,6 +277,8 @@ type dirIndex struct {
 	byID map[string]string
 	// loose are the notes of no book yet, the user's own.
 	loose []string
+	// unreadable are the notes Shiori could not read: it never writes them.
+	unreadable []string
 }
 
 // indexDir reads the WeReadID of every note in dir.
@@ -270,7 +293,12 @@ func indexDir(dir string) (*dirIndex, error) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())
-		if id := notes.ID(head(p)); id != "" {
+		h, err := head(p)
+		if err != nil {
+			idx.unreadable = append(idx.unreadable, p)
+			continue
+		}
+		if id := notes.ID(h); id != "" {
 			if _, dup := idx.byID[id]; !dup {
 				idx.byID[id] = p
 			}
@@ -281,15 +309,25 @@ func indexDir(dir string) (*dirIndex, error) {
 	return idx, nil
 }
 
+// inDir reports whether path is a note right in dir.
+func inDir(dir, path string) bool {
+	return filepath.Clean(filepath.Dir(path)) == filepath.Clean(dir)
+}
+
+// maxName is the longest file name Shiori writes, in characters, without
+// ".md".
+const maxName = 120
+
 // pathFor chooses the note of a book that has none yet. It adopts a note
 // of the user's named after the book: by its short title or its full
-// title, or by the start of its title ("每日斯多葛" for
-// "每日斯多葛366次对智慧…"). Else it names a new note after the short
-// title, then with the author, then with the book's ID.
+// title, or by the start of its title when the note names the same author
+// ("每日斯多葛" for "每日斯多葛366次对智慧…"). Else it names a new note
+// after the short title, then with the author, then with the book's ID,
+// then with a number: never a file that exists or another book has.
 func (idx *dirIndex) pathFor(b *notes.Book, taken map[string]bool) string {
 	short := FileName(ShortTitle(b.Title))
 	if short == "" {
-		short = b.ID
+		short = FileName(b.ID)
 	}
 	// The user's own note of the book, by its name.
 	for _, c := range []string{short, FileName(b.Title)} {
@@ -297,47 +335,119 @@ func (idx *dirIndex) pathFor(b *notes.Book, taken map[string]bool) string {
 		if c == "" || taken[strings.ToLower(p)] {
 			continue
 		}
-		if data := read(p); data != nil && notes.ID(data) == "" {
+		if data, err := readNote(p); err == nil && data != nil && notes.ID(data) == "" {
 			return p
 		}
 	}
-	if p := idx.prefixNote(b.Title, taken); p != "" {
+	if p := idx.prefixNote(b, taken); p != "" {
 		return p
 	}
 	// A new note.
 	names := []string{short}
 	if b.Author != "" {
-		names = append(names, FileName(short+" - "+b.Author))
+		names = append(names, nameWith(short, " - "+b.Author))
+	}
+	names = append(names, nameWith(short, " "+b.ID))
+	for n := 2; n < 1000; n++ {
+		names = append(names, nameWith(short, " "+b.ID+" "+strconv.Itoa(n)))
 	}
 	for _, c := range names {
 		p := filepath.Join(idx.dir, c+".md")
-		if !taken[strings.ToLower(p)] && read(p) == nil {
+		if taken[strings.ToLower(p)] {
+			continue
+		}
+		if _, err := os.Lstat(p); errors.Is(err, os.ErrNotExist) {
 			return p
 		}
 	}
-	return filepath.Join(idx.dir, FileName(short+" "+b.ID)+".md")
+	return ""
 }
 
-// minPrefix is the fewest characters of a title a note's name must have
-// to be taken for the book's.
-const minPrefix = 4
+// nameWith is name with suffix, the name shortened to leave the suffix room.
+func nameWith(name, suffix string) string {
+	suffix = FileName("x" + suffix)[1:]
+	room := maxName - utf8.RuneCountInString(suffix)
+	if r := []rune(name); len(r) > room {
+		name = strings.TrimSpace(string(r[:max(room, 1)]))
+	}
+	return name + suffix
+}
 
-// prefixNote returns the user's note whose name starts the title, the
-// longest of them, "" if none.
-func (idx *dirIndex) prefixNote(title string, taken map[string]bool) string {
-	title = FileName(title)
+// prefixNote returns the user's note whose name starts the book's title
+// and whose Author names one of its authors, the longest of them, "" if
+// none. A Latin name must end at a word's end: "Plan" is not "Planet".
+func (idx *dirIndex) prefixNote(b *notes.Book, taken map[string]bool) string {
+	title := strings.ToLower(FileName(b.Title))
 	best, bestLen := "", 0
 	for _, p := range idx.loose {
 		if taken[strings.ToLower(p)] {
 			continue
 		}
-		name := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+		name := strings.ToLower(strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)))
 		n := utf8.RuneCountInString(name)
-		if n >= minPrefix && n > bestLen && strings.HasPrefix(strings.ToLower(title), strings.ToLower(name)) {
-			best, bestLen = p, n
+		if n < minPrefix || n <= bestLen || !strings.HasPrefix(title, name) || !wordEnd(name, title[len(name):]) {
+			continue
 		}
+		data, err := readNote(p)
+		if err != nil || data == nil || notes.ID(data) != "" || !sameAuthor(notes.Author(data), b.Author) {
+			continue
+		}
+		best, bestLen = p, n
 	}
 	return best
+}
+
+// minPrefix is the fewest characters of a title a note's name must have
+// to be taken for the book's.
+const minPrefix = 2
+
+// wordEnd reports whether a name that rest follows in a title ends a word.
+func wordEnd(name, rest string) bool {
+	last, _ := utf8.DecodeLastRuneInString(name)
+	next, _ := utf8.DecodeRuneInString(rest)
+	if rest == "" || last >= utf8.RuneSelf || next >= utf8.RuneSelf {
+		return true
+	}
+	return !isAlnum(last) || !isAlnum(next)
+}
+
+func isAlnum(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+}
+
+// sameAuthor reports whether a note's Author and the book's share an
+// author: "莱恩·霍利得，史提芬·汉赛蒙" and "莱恩·霍利得 史提芬·汉赛蒙" do.
+func sameAuthor(note, book string) bool {
+	names := func(s string) []string {
+		s = strings.ToLower(s)
+		for _, c := range []string{"·", "•", "."} {
+			s = strings.ReplaceAll(s, c, "")
+		}
+		// Spaces part Chinese names, but are inside Latin ones.
+		seps := "　,，、;；/&[]［］()（）"
+		for _, r := range s {
+			if r >= utf8.RuneSelf && r != '　' {
+				seps += " "
+				break
+			}
+		}
+		var out []string
+		for _, n := range strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(seps, r) }) {
+			if n = strings.TrimSpace(n); n != "" {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	bookNames := names(book)
+	for _, n := range names(note) {
+		for _, b := range bookNames {
+			if utf8.RuneCountInString(n) >= 2 && n == b {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ShortTitle drops a title's notes: what follows its first "(", "（",
@@ -356,37 +466,58 @@ func ShortTitle(title string) string {
 }
 
 // FileName makes a title a file name: without the characters macOS,
-// Windows and Markdown links refuse, and at most 120 characters.
+// Windows and Markdown links refuse, and at most maxName characters.
 func FileName(title string) string {
 	r := strings.NewReplacer("/", "／", "\\", "＼", ":", "：", "*", "＊", "?", "？", `"`, "“", "<", "＜", ">", "＞", "|", "｜",
 		"#", "＃", "^", "＾", "[", "［", "]", "］", "\n", " ", "\r", " ", "\t", " ")
 	s := strings.Join(strings.Fields(r.Replace(title)), " ")
 	s = strings.Trim(s, ". ")
-	if utf8.RuneCountInString(s) > 120 {
-		s = strings.TrimSpace(string([]rune(s)[:120]))
+	if utf8.RuneCountInString(s) > maxName {
+		s = strings.TrimSpace(string([]rune(s)[:maxName]))
 	}
 	return s
 }
 
+// readNote returns a note's content, nil if there is none, or why it
+// could not read it: an iCloud file not downloaded, a permission.
+func readNote(path string) ([]byte, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return b, err
+}
+
 // read returns a file's content, or nil if it cannot.
 func read(path string) []byte {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
+	b, _ := os.ReadFile(path)
 	return b
 }
 
 // head returns the first 8 KB of a file: enough for its front matter.
-func head(path string) []byte {
+func head(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer f.Close()
 	buf := make([]byte, 8<<10)
-	n, _ := f.Read(buf)
-	return buf[:n]
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, err
+	}
+	return buf[:n], nil
+}
+
+// writeNote writes a note; a new one only where no file has appeared
+// since Shiori looked.
+func writeNote(path string, data []byte, create bool) error {
+	if create {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%s appeared during the sync", filepath.Base(path))
+		}
+	}
+	return writeFile(path, data)
 }
 
 // writeFile replaces a file at once, so that iCloud and the note app never

@@ -114,7 +114,7 @@ func build(id string, nb weread.Notebook, info *weread.BookInfo, chapters []were
 		switch int(r.Type) {
 		case weread.ReviewBook:
 			if content != "" {
-				b.Reviews = append(b.Reviews, notes.Review{Content: content, Stars: int(r.Star) / 20, Created: unix(r.CreateTime)})
+				b.Reviews = append(b.Reviews, notes.Review{Content: content, Stars: min(max(int(r.Star)/20, 0), 5), Created: unix(r.CreateTime)})
 			}
 		case weread.ReviewThought:
 			if content == "" {

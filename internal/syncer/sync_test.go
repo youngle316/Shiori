@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
+	"github.com/youngle316/shiori/internal/notes"
 	"github.com/youngle316/shiori/internal/weread"
 )
 
@@ -295,19 +297,123 @@ func TestRunAdoptsByTitlePrefix(t *testing.T) {
 	dir, statePath := setup(t)
 	f := newFake()
 	f.books[0].Book.Title = "每日斯多葛366次对智慧、毅力和生活艺术的沉思"
-	os.WriteFile(filepath.Join(dir, "每日斯多葛.md"), []byte("我的笔记\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "每日.md"), []byte("too short to count\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "每日斯多葛.md"), []byte("---\nAuthor: 霍利得\n---\n我的笔记\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "每日.md"), []byte("another author's\n"), 0o644)
 	if _, err := Run(context.Background(), f, Options{Dir: dir, StatePath: statePath, Now: clock}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(read(filepath.Join(dir, "每日斯多葛.md"))), "<!-- shiori:start") {
 		t.Error("did not adopt the note named by the start of the title")
 	}
-	if string(read(filepath.Join(dir, "每日.md"))) != "too short to count\n" {
-		t.Error("adopted a note whose name is too short")
+	if string(read(filepath.Join(dir, "每日.md"))) != "another author's\n" {
+		t.Error("adopted a note without the book's author")
 	}
 	entries, _ := os.ReadDir(dir)
 	if len(entries) != 3 { // the two notes, and A／B： Test？
 		t.Errorf("files %v", entries)
+	}
+}
+
+func TestPrefixNeedsWordEndAndAuthor(t *testing.T) {
+	dir, statePath := setup(t)
+	f := &fake{books: []weread.Notebook{{BookID: "1", Sort: 1, Book: weread.BookBrief{Title: "Planet Earth", Author: "Alastair Fothergill"}}},
+		marks: map[string][]weread.Bookmark{"1": {{ChapterUID: 1, Range: "1-2", MarkText: "q"}}}}
+	plan := "---\nAuthor: Alastair Fothergill\n---\nmy plan\n"
+	os.WriteFile(filepath.Join(dir, "Plan.md"), []byte(plan), 0o644)
+	if _, err := Run(context.Background(), f, Options{Dir: dir, StatePath: statePath, Now: clock}); err != nil {
+		t.Fatal(err)
+	}
+	if string(read(filepath.Join(dir, "Plan.md"))) != plan {
+		t.Error("Plan.md was taken for Planet Earth")
+	}
+	if !wordEnd("planet", " earth") || wordEnd("plan", "et earth") || !wordEnd("每日斯多葛", "366次") {
+		t.Error("wordEnd")
+	}
+	if !sameAuthor("莱恩·霍利得，史提芬·汉赛蒙", "莱恩·霍利得 史提芬·汉赛蒙") || !sameAuthor("[美]卡尔·纽波特", "卡尔·纽波特") ||
+		sameAuthor("", "x") || sameAuthor("Ann Lee", "Bob Lee") {
+		t.Error("sameAuthor")
+	}
+}
+
+func TestRunSkipsUnreadableNotes(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads everything")
+	}
+	dir, statePath := setup(t)
+	p := filepath.Join(dir, "每日斯多葛.md")
+	os.WriteFile(p, []byte("---\nAuthor: 霍利得\n---\nprivate\n"), 0o644)
+	os.Chmod(p, 0o000)
+	defer os.Chmod(p, 0o644)
+	res, err := Run(context.Background(), newFake(), Options{Dir: dir, StatePath: statePath, Now: clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Chmod(p, 0o644)
+	if string(read(p)) != "---\nAuthor: 霍利得\n---\nprivate\n" {
+		t.Fatal("overwrote a note it could not read")
+	}
+	if len(res.Created) != 2 { // under another name
+		t.Errorf("result %+v", res)
+	}
+}
+
+func TestRunNewFolderIgnoresTheOld(t *testing.T) {
+	dir, statePath := setup(t)
+	f := newFake()
+	if _, err := Run(context.Background(), f, Options{Dir: dir, StatePath: statePath, Now: clock}); err != nil {
+		t.Fatal(err)
+	}
+	before := string(read(filepath.Join(dir, "每日斯多葛.md")))
+	other := filepath.Join(filepath.Dir(dir), "Other")
+	os.Mkdir(other, 0o755)
+	f.books[0].Sort = 999
+	f.marks["1"] = append(f.marks["1"], weread.Bookmark{ChapterUID: 5, Range: "3-4", MarkText: "新的"})
+	res, err := Run(context.Background(), f, Options{Dir: other, StatePath: statePath, Now: clock})
+	if err != nil || len(res.Created) != 2 {
+		t.Fatalf("result %+v, %v", res, err)
+	}
+	if string(read(filepath.Join(dir, "每日斯多葛.md"))) != before {
+		t.Error("wrote into the old folder")
+	}
+	if !strings.Contains(string(read(filepath.Join(other, "每日斯多葛.md"))), "新的") {
+		t.Error("no note in the new folder")
+	}
+}
+
+func TestRunLongTitlesNeverCollide(t *testing.T) {
+	dir, statePath := setup(t)
+	long := strings.Repeat("长", 130)
+	f := &fake{books: []weread.Notebook{
+		{BookID: "1", Sort: 2, Book: weread.BookBrief{Title: long, Author: "甲"}},
+		{BookID: "2", Sort: 1, Book: weread.BookBrief{Title: long, Author: "甲"}},
+		{BookID: "3", Sort: 0, Book: weread.BookBrief{Title: long + "又", Author: "甲"}},
+	}, marks: map[string][]weread.Bookmark{
+		"1": {{ChapterUID: 1, Range: "1-2", MarkText: "one"}},
+		"2": {{ChapterUID: 1, Range: "1-2", MarkText: "two"}},
+		"3": {{ChapterUID: 1, Range: "1-2", MarkText: "three"}},
+	}}
+	res, err := Run(context.Background(), f, Options{Dir: dir, StatePath: statePath, Now: clock})
+	if err != nil || len(res.Created) != 3 || len(res.Failed) != 0 {
+		t.Fatalf("result %+v, %v", res, err)
+	}
+	ids := map[string]bool{}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if n := utf8.RuneCountInString(strings.TrimSuffix(e.Name(), ".md")); n > maxName {
+			t.Errorf("%d characters: %s", n, e.Name())
+		}
+		ids[notesID(filepath.Join(dir, e.Name()))] = true
+	}
+	if len(entries) != 3 || len(ids) != 3 {
+		t.Errorf("%d notes for %d books", len(entries), len(ids))
+	}
+}
+
+func notesID(p string) string { return notes.ID(read(p)) }
+
+func TestBuildClampsStars(t *testing.T) {
+	b := build("1", weread.Notebook{}, nil, nil, nil, []weread.Review{{ReviewID: "r", Type: weread.ReviewBook, Content: "x", Star: 999}}, nil)
+	if b.Reviews[0].Stars != 5 {
+		t.Errorf("stars %d", b.Reviews[0].Stars)
 	}
 }
