@@ -29,6 +29,9 @@ export interface Workspace {
   addSection(at: XY): void
   connect(from: string, to: string, fromSide?: string, toSide?: string): void
   removeNodes(ids: string[]): void
+  patchNodes(changes: { id: string; patch: Partial<Node> }[]): void
+  setEdgeLabel(id: string, label: string): void
+  removeEdges(ids: string[]): void
   boardsOf(path: string): Summary[]
   /** Saves the open board now, if it has unsaved changes. */
   flush(): Promise<void>
@@ -151,6 +154,22 @@ export function createWorkspace(api: Api, delay = 600): StoreApi<Workspace> {
         nodes: b.nodes.filter((n) => !gone.has(n.id)),
         edges: b.edges.filter((e) => !gone.has(e.fromNode) && !gone.has(e.toNode)),
       }))
+    },
+
+    patchNodes(changes) {
+      const by = new Map(changes.map((c) => [c.id, c.patch]))
+      const round = (p: Partial<Node>) => Object.fromEntries(
+        Object.entries(p).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v]))
+      get().update((b) => ({ ...b, nodes: b.nodes.map((n) => (by.has(n.id) ? { ...n, ...round(by.get(n.id)!) } : n)) }))
+    },
+
+    setEdgeLabel(id, label) {
+      get().update((b) => ({ ...b, edges: b.edges.map((e) => (e.id === id ? { ...e, label: label.trim() } : e)) }))
+    },
+
+    removeEdges(ids) {
+      const gone = new Set(ids)
+      get().update((b) => ({ ...b, edges: b.edges.filter((e) => !gone.has(e.id)) }))
     },
 
     boardsOf(path) {
