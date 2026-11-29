@@ -202,6 +202,8 @@ func (v *Vault) Save(rel, content, base string) (Note, error) {
 	if err != nil {
 		return Note{}, err
 	}
+	notes.Mu.Lock()
+	defer notes.Mu.Unlock()
 	old, err := os.ReadFile(full)
 	if err != nil {
 		return Note{}, fmt.Errorf("%w: %v", ErrNotDownloaded, err)
@@ -211,7 +213,9 @@ func (v *Vault) Save(rel, content, base string) (Note, error) {
 	}
 	ob, oldHas := notes.Block(string(old))
 	nb, newHas := notes.Block(content)
-	if oldHas != newHas || ob != nb {
+	// The markers too: a second block or a stray marker would break the
+	// next sync of the note.
+	if oldHas != newHas || ob != nb || notes.Markers(string(old)) != notes.Markers(content) {
 		return Note{}, ErrManagedBlock
 	}
 	if err := writeFile(full, []byte(content)); err != nil {

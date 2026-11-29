@@ -139,6 +139,9 @@ func TestSaveKeepsManagedBlock(t *testing.T) {
 	for name, bad := range map[string]string{
 		"changed": strings.Replace(edited, "> quote", "> other", 1),
 		"removed": strings.Split(edited, "<!-- shiori:start")[0],
+		// The first block is as it was, but the markers are not.
+		"duplicated": edited + "\n" + edited,
+		"stray end":  edited + "\n<!-- shiori:end -->\n",
 	} {
 		if _, err := v.Save("b.md", bad, n.Version); !errors.Is(err, ErrManagedBlock) {
 			t.Fatalf("%s block: err = %v; want ErrManagedBlock", name, err)
