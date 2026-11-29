@@ -2,7 +2,8 @@ import { ReactFlowProvider } from '@xyflow/react'
 import { FolderOpen } from 'lucide-react'
 import { useEffect } from 'react'
 import { isMyGo } from 'mygo-runtime'
-import { events } from './mygo'
+import { events, Whiteboard } from './mygo'
+import { beforeClose } from './editor/session'
 import { Sidebar } from './components/Sidebar'
 import { Toaster } from './components/ui/sonner'
 import { toast } from 'sonner'
@@ -31,7 +32,16 @@ export function App() {
     const off = events.notesChanged.on(() => void workspace.getState().loadNotes())
     const save = () => void workspace.getState().flush()
     window.addEventListener('beforeunload', save)
-    return () => { off(); window.removeEventListener('beforeunload', save) }
+    // The window is closing: save the board and the open note first. A
+    // conflict that just came up keeps it open, to be seen.
+    const offClose = events.windowClosing.on(() => void (async () => {
+      const [, ...editors] = await Promise.all([
+        workspace.getState().flush().catch(() => {}),
+        ...[...beforeClose].map((f) => f().catch(() => true)),
+      ])
+      await (editors.every(Boolean) ? Whiteboard.closeWindow() : Whiteboard.keepWindow())
+    })())
+    return () => { off(); offClose(); window.removeEventListener('beforeunload', save) }
   }, [])
 
   useEffect(() => {
