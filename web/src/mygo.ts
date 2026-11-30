@@ -22,11 +22,17 @@ export interface Edge {
   label?: string;
 }
 
-/** Node is a note ("file") or a section ("group") on a board. */
+/**
+ * Node is a note ("file"), a section ("group") or a snippet ("text": a
+ * passage copied from a note, which keeps the note it came from in Source).
+ */
 export interface Node {
   id: string;
   type: string;
   file?: string;
+  text?: string;
+  /** the note a snippet came from */
+  source?: string;
   x: number;
   y: number;
   width: number;

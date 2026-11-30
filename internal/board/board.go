@@ -4,6 +4,7 @@
 package board
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -28,11 +29,14 @@ type Board struct {
 	Edges []Edge `json:"edges"`
 }
 
-// Node is a note ("file") or a section ("group") on a board.
+// Node is a note ("file"), a section ("group") or a snippet ("text": a
+// passage copied from a note, which keeps the note it came from in Source).
 type Node struct {
 	ID       string  `json:"id"`
 	Type     string  `json:"type"`
 	File     string  `json:"file,omitempty"`
+	Text     string  `json:"text,omitempty"`
+	Source   string  `json:"source,omitempty"` // the note a snippet came from
 	X        float64 `json:"x"`
 	Y        float64 `json:"y"`
 	Width    float64 `json:"width"`
@@ -150,10 +154,15 @@ func (s *Store) Save(b Board) error {
 	if b.Nodes == nil {
 		b.Nodes = []Node{}
 	}
-	data, err := json.MarshalIndent(b, "", "  ")
-	if err != nil {
+	// Snippets hold Markdown: keep its < > & readable in the file.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(b); err != nil {
 		return err
 	}
+	data := bytes.TrimRight(buf.Bytes(), "\n")
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
 		return err
 	}
@@ -189,7 +198,8 @@ func (s *Store) Delete(id string) error {
 	return os.Remove(f)
 }
 
-// Relink points the nodes whose note is gone at where it went: the note
+// Relink points the nodes whose note is gone (a card's file, a snippet's
+// source) at where it went: the note
 // with the same WeReadID, else the only note with the same file name.
 // Nodes it cannot place keep their path, and show the note as missing.
 func Relink(b *Board, notes []vault.Note) bool {
@@ -206,17 +216,24 @@ func Relink(b *Board, notes []vault.Note) bool {
 	changed := false
 	for i := range b.Nodes {
 		n := &b.Nodes[i]
-		if n.Type != "file" || n.File == "" || paths[n.File] {
+		var link *string
+		switch n.Type {
+		case "file":
+			link = &n.File
+		case "text":
+			link = &n.Source
+		}
+		if link == nil || *link == "" || paths[*link] {
 			continue
 		}
 		to := ""
 		if p, ok := byID[n.WeReadID]; ok && n.WeReadID != "" {
 			to = p
-		} else if same := byName[path.Base(n.File)]; len(same) == 1 {
+		} else if same := byName[path.Base(*link)]; len(same) == 1 {
 			to = same[0]
 		}
 		if to != "" {
-			n.File = to
+			*link = to
 			changed = true
 		}
 	}

@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest'
+import { splitBlocks } from './blocks'
+
+describe('splitBlocks', () => {
+  it('splits a note into its top-level blocks, as written', () => {
+    const md = '# Title\n\nFirst paragraph\nstill first.\n\n- a\n- b\n\n> quote\n\n```js\nconst x = 1\n\nconst y = 2\n```\n'
+    expect(splitBlocks(md)).toEqual(['# Title', 'First paragraph\nstill first.', '- a\n- b', '> quote', '```js\nconst x = 1\n\nconst y = 2\n```'])
+  })
+
+  it('drops the markers Shiori keeps in book notes and empty input', () => {
+    expect(splitBlocks('<!-- shiori:start id=1 -->\n\n> ~🟠highlight~\n\n<!-- shiori:end -->')).toEqual(['> ~🟠highlight~'])
+    expect(splitBlocks('   \n\n')).toEqual([])
+  })
+
+  it('drops thematic breaks, which carry nothing to drag', () => {
+    expect(splitBlocks('a\n\n---\n\nb')).toEqual(['a', 'b'])
+  })
+})
