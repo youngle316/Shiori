@@ -22,3 +22,11 @@ export function splitBlocks(md: string): string[] {
     return block ? [block] : []
   })
 }
+
+const squash = (s: string) => previewMarkdown(s).replace(/\s+/g, ' ').trim()
+
+/** Whether a snippet's text still stands in its note: the snippet keeps its text, so it can only tell. */
+export function stillInNote(snippet: string, body: string): boolean {
+  const s = squash(snippet)
+  return s !== '' && squash(body).includes(s)
+}

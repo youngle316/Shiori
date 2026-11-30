@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitBlocks } from './blocks'
+import { splitBlocks, stillInNote } from './blocks'
 
 describe('splitBlocks', () => {
   it('splits a note into its top-level blocks, as written', () => {
@@ -14,5 +14,18 @@ describe('splitBlocks', () => {
 
   it('drops thematic breaks, which carry nothing to drag', () => {
     expect(splitBlocks('a\n\n---\n\nb')).toEqual(['a', 'b'])
+  })
+})
+
+describe('stillInNote', () => {
+  it('finds a snippet in its note, ignoring how lines and spaces were rewrapped', () => {
+    const body = '# T\n\n<!-- shiori:start -->\n\n> with genuine\n> concern\n\n<!-- shiori:end -->'
+    expect(stillInNote('> with genuine\n> concern', body)).toBe(true)
+    expect(stillInNote('> with  genuine\n>   concern', body)).toBe(true)
+  })
+
+  it('tells when the passage was changed or removed', () => {
+    expect(stillInNote('> with genuine concern', '> with real concern')).toBe(false)
+    expect(stillInNote('anything', '')).toBe(false)
   })
 })
