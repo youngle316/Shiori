@@ -17,13 +17,18 @@ export function splitBlocks(md: string): string[] {
   // [start, end, kind] of each passage; a thought (💭) right below a highlight joins it.
   const spans: { start: number; end: number; quote: boolean }[] = []
   for (const node of tree.children) {
-    if (node.type === 'thematicBreak' || node.type === 'definition') continue
+    if (node.type === 'thematicBreak' || node.type === 'definition') {
+      const last = spans.at(-1)
+      if (last) last.quote = false
+      continue
+    }
     const start = node.position?.start.offset
     const end = node.position?.end.offset
     if (start === undefined || end === undefined || !text.slice(start, end).trim()) continue
     const last = spans.at(-1)
     if (last?.quote && node.type === 'paragraph' && text.slice(start, end).trimStart().startsWith('💭')) {
       last.end = end
+      last.quote = false // one thought per highlight
       continue
     }
     spans.push({ start, end, quote: node.type === 'blockquote' })

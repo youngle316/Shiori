@@ -17,6 +17,11 @@ describe('splitBlocks', () => {
     expect(splitBlocks(md)).toEqual(['> derailing\n\n💭 derail', '> furious\n\n💭 a\n💭 b', 'plain', '💭 loose thought'])
   })
 
+  it('joins only the first thought, and none across a break', () => {
+    expect(splitBlocks('> a\n\n💭 one\n\n💭 two')).toEqual(['> a\n\n💭 one', '💭 two'])
+    expect(splitBlocks('> a\n\n---\n\n💭 t')).toEqual(['> a', '💭 t'])
+  })
+
   it('drops thematic breaks, which carry nothing to drag', () => {
     expect(splitBlocks('a\n\n---\n\nb')).toEqual(['a', 'b'])
   })
