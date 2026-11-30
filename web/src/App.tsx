@@ -11,6 +11,7 @@ import { errorCode } from './lib/errors'
 import { useWorkspace, workspace } from './store/workspace'
 import { Canvas } from './canvas/Canvas'
 import { NewNoteDialog } from './editor/NewNoteDialog'
+import { NotePanel } from './panel/NotePanel'
 
 export function App() {
   const board = useWorkspace((s) => s.board)
@@ -53,10 +54,11 @@ export function App() {
         <main className="relative min-w-0 flex-1">
           {board ? <Canvas key={board.id} /> : (
             <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-              {tr('在左边新建一块白板，再把笔记拖进来。', 'Create a board on the left, then drag notes onto it.')}
+              {tr('在左边新建一块白板，再从笔记里拖段落进来。', 'Create a board on the left, then drag passages from a note onto it.')}
             </div>
           )}
         </main>
+        <NotePanel />
       </div>
       <NewNoteDialog />
       <Toaster position="bottom-center" />

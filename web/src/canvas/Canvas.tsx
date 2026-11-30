@@ -4,20 +4,21 @@ import {
 } from '@xyflow/react'
 import { FilePlus2, Maximize, Minus, Plus, SquareDashed } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
-import { NOTE_DRAG } from '../components/Sidebar'
+import { SNIPPET_DRAG } from '../panel/NotePanel'
 import { Button } from '../components/ui/button'
 import { Separator } from '../components/ui/separator'
 import { tr } from '../lib/i18n'
 import { useTheme } from '../lib/theme'
 import type { BoardData } from '../mygo'
 import { useUi } from '../store/ui'
-import { CARD_H, CARD_W, useWorkspace, workspace, type XY } from '../store/workspace'
+import { CARD_H, CARD_W, SNIPPET_W, useWorkspace, workspace, type Snippet, type XY } from '../store/workspace'
 import { LabeledEdge, type LabeledEdgeType } from './LabeledEdge'
 import { NoteCard } from './NoteCard'
 import { contains } from './preview'
 import { SectionNode, type BoardNode } from './SectionNode'
+import { SnippetCard } from './SnippetCard'
 
-const nodeTypes = { note: NoteCard, section: SectionNode }
+const nodeTypes = { note: NoteCard, section: SectionNode, snippet: SnippetCard }
 const edgeTypes = { labeled: LabeledEdge }
 const FIT = { padding: 0.15, maxZoom: 1 }
 const viewports = new Map<string, Viewport>()
@@ -25,7 +26,7 @@ const viewports = new Map<string, Viewport>()
 function toNodes(b: BoardData): BoardNode[] {
   return b.nodes.map((n) => ({
     id: n.id,
-    type: n.type === 'group' ? 'section' : 'note',
+    type: n.type === 'group' ? 'section' : n.type === 'text' ? 'snippet' : 'note',
     position: { x: n.x, y: n.y },
     data: { node: n },
     width: n.width,
@@ -103,17 +104,18 @@ export function Canvas() {
   }
 
   const onDragOver = (e: DragEvent) => {
-    if (!e.dataTransfer.types.includes(NOTE_DRAG)) return
+    if (!e.dataTransfer.types.includes(SNIPPET_DRAG)) return
     e.preventDefault()
     e.dataTransfer.dropEffect = 'copy'
   }
   const onDrop = (e: DragEvent) => {
-    const path = e.dataTransfer.getData(NOTE_DRAG)
-    if (!path) return
+    const raw = e.dataTransfer.getData(SNIPPET_DRAG)
+    if (!raw) return
     e.preventDefault()
+    let snippet: Snippet
+    try { snippet = JSON.parse(raw) } catch { return }
     const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })
-    const note = workspace.getState().notes[path]
-    const id = workspace.getState().dropNote({ path, wereadId: note?.wereadId }, { x: p.x - CARD_W / 2, y: p.y - 24 })
+    const id = workspace.getState().dropSnippet(snippet, { x: p.x - SNIPPET_W / 2, y: p.y - 24 })
     if (id) setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })))
   }
 

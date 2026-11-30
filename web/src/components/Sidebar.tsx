@@ -1,16 +1,14 @@
 import { BookOpen, Check, FileText, LayoutDashboard, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
-import { useMemo, useState, type DragEvent } from 'react'
+import { useMemo, useState } from 'react'
 import type { Note } from '../mygo'
 import { tr } from '../lib/i18n'
 import { filterNotes } from '../lib/library'
+import { useUi } from '../store/ui'
 import { useWorkspace, workspace } from '../store/workspace'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Input } from './ui/input'
-
-/** The drag type of a note from the library. */
-export const NOTE_DRAG = 'application/x-shiori-note'
 
 export function Sidebar() {
   return (
@@ -137,24 +135,24 @@ function FolderChip({ active, onClick, children }: { active: boolean; onClick: (
 }
 
 function LibraryItem({ note }: { note: Note }) {
-  const onBoard = useWorkspace((s) => s.board?.nodes.some((n) => n.file === note.path) ?? false)
-  const onDragStart = (e: DragEvent) => {
-    e.dataTransfer.setData(NOTE_DRAG, note.path)
-    e.dataTransfer.effectAllowed = 'copy'
-  }
+  const onBoard = useWorkspace((s) => s.board?.nodes.some((n) => n.file === note.path || n.source === note.path) ?? false)
+  const reading = useUi((s) => s.reading === note.path)
   return (
-    <li
-      draggable={!note.unavailable}
-      onDragStart={onDragStart}
-      title={note.unavailable ? tr('iCloud 还没下载这篇笔记', 'iCloud has not downloaded this note') : tr('拖到白板上', 'Drag onto the board')}
-      className={`flex cursor-grab items-start gap-2 rounded-md px-2 py-1.5 hover:bg-sidebar-accent/60 ${note.unavailable ? 'cursor-default opacity-50' : ''}`}
-    >
-      {note.cover ? <img src={note.cover} alt="" className="mt-0.5 h-8 w-6 shrink-0 rounded-sm object-cover" draggable={false} /> : <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm">{note.title}</div>
-        <div className="truncate text-xs text-muted-foreground">{[note.folder, note.author].filter(Boolean).join(' · ')}</div>
-      </div>
-      {onBoard && <Check className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-label={tr('已在白板上', 'On this board')} />}
+    <li>
+      <button
+        type="button"
+        onClick={() => useUi.getState().read(note.path)}
+        aria-current={reading || undefined}
+        title={note.unavailable ? tr('iCloud 还没下载这篇笔记', 'iCloud has not downloaded this note') : undefined}
+        className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent/60 ${reading ? 'bg-sidebar-accent' : ''} ${note.unavailable ? 'opacity-50' : ''}`}
+      >
+        {note.cover ? <img src={note.cover} alt="" className="mt-0.5 h-8 w-6 shrink-0 rounded-sm object-cover" draggable={false} /> : <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm">{note.title}</div>
+          <div className="truncate text-xs text-muted-foreground">{[note.folder, note.author].filter(Boolean).join(' · ')}</div>
+        </div>
+        {onBoard && <Check className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-label={tr('已在白板上', 'On this board')} />}
+      </button>
     </li>
   )
 }

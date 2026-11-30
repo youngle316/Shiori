@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoardData, Summary } from '../mygo'
-import { createWorkspace, type Api } from './workspace'
+import { createWorkspace, snippetHeight, type Api } from './workspace'
 
 function fakeApi() {
   const boards: Record<string, BoardData> = {}
@@ -40,6 +40,20 @@ describe('workspace', () => {
     expect(nodes[0]).toMatchObject({ type: 'file', file: 'Book/a.md', wereadId: '7', x: 10, y: 20 })
     await ws.getState().flush()
     expect(f.boards.b1.nodes).toHaveLength(1)
+  })
+
+  it('drops each snippet as its own text card, remembering its note', async () => {
+    const ws = createWorkspace(f.api, 0)
+    await ws.getState().createBoard('x')
+    const a = ws.getState().dropSnippet({ text: '> quote', source: 'Book/a.md', wereadId: '7' }, { x: 10, y: 20 })
+    const b = ws.getState().dropSnippet({ text: '> quote', source: 'Book/a.md' }, { x: 30, y: 40 })
+    expect(a).not.toBe(b)
+    const nodes = ws.getState().board!.nodes
+    expect(nodes).toHaveLength(2)
+    expect(nodes[0]).toMatchObject({ type: 'text', text: '> quote', source: 'Book/a.md', wereadId: '7', x: 10, y: 20 })
+    expect(nodes[0].file).toBeUndefined()
+    await ws.getState().flush()
+    expect(f.boards.b1.nodes).toHaveLength(2)
   })
 
   it('removes a card with its edges, keeping the note', async () => {
@@ -95,5 +109,13 @@ describe('workspace edits', () => {
     expect(ws.getState().board!.edges[0].label).toBe('支持')
     ws.getState().removeEdges([e])
     expect(ws.getState().board!.edges).toEqual([])
+  })
+})
+
+describe('snippetHeight', () => {
+  it('grows with the text and stays within bounds', () => {
+    expect(snippetHeight('short')).toBe(80)
+    expect(snippetHeight('中'.repeat(60))).toBeGreaterThan(snippetHeight('a'.repeat(60)))
+    expect(snippetHeight('line\n'.repeat(100))).toBe(360)
   })
 })

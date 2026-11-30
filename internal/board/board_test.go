@@ -3,6 +3,7 @@ package board
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/youngle316/shiori/internal/vault"
@@ -100,5 +101,56 @@ func TestRelinkFollowsMovedNotes(t *testing.T) {
 	}
 	if Relink(&b, notes) {
 		t.Fatal("second Relink changed something")
+	}
+}
+
+func TestTextNodeRoundTrip(t *testing.T) {
+	s := &Store{Dir: t.TempDir()}
+	b, err := s.Create("Snippets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Nodes = []Node{{ID: "t1", Type: "text", Text: "A paragraph.\n\n> and a quote", Source: "Book/a.md", WeReadID: "42", X: 1, Y: 2, Width: 320, Height: 160}}
+	if err := s.Save(b); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(s.Dir, b.ID+".canvas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"text": "A paragraph.`) || strings.Contains(string(raw), `\u003e`) {
+		t.Fatalf("snippet text not written plainly:\n%s", raw)
+	}
+	got, err := s.Load(b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := got.Nodes[0]; n.Type != "text" || n.Text != "A paragraph.\n\n> and a quote" || n.Source != "Book/a.md" || n.WeReadID != "42" {
+		t.Fatalf("text node = %+v", n)
+	}
+	list, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list[0].Files) != 0 {
+		t.Fatalf("a snippet counted as a note on the board: %v", list[0].Files)
+	}
+}
+
+func TestRelinkFollowsSnippetSources(t *testing.T) {
+	notes := []vault.Note{{Path: "Archive/Deep Work.md", WeReadID: "42"}, {Path: "Projects/Plan.md"}}
+	b := Board{Nodes: []Node{
+		{ID: "1", Type: "text", Text: "x", Source: "Book/Deep Work.md", WeReadID: "42"},
+		{ID: "2", Type: "text", Text: "y", Source: "Plan.md"},
+		{ID: "3", Type: "text", Text: "z"},
+	}}
+	if !Relink(&b, notes) {
+		t.Fatal("Relink reported no change")
+	}
+	want := []string{"Archive/Deep Work.md", "Projects/Plan.md", ""}
+	for i, n := range b.Nodes {
+		if n.Source != want[i] || n.File != "" {
+			t.Errorf("node %s source = %q file = %q; want source %q", n.ID, n.Source, n.File, want[i])
+		}
 	}
 }
