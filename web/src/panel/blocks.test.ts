@@ -12,6 +12,11 @@ describe('splitBlocks', () => {
     expect(splitBlocks('   \n\n')).toEqual([])
   })
 
+  it('keeps a thought with the highlight above it, as one passage', () => {
+    const md = '> derailing\n\n💭 derail\n\n> furious\n\n💭 a\n💭 b\n\nplain\n\n💭 loose thought'
+    expect(splitBlocks(md)).toEqual(['> derailing\n\n💭 derail', '> furious\n\n💭 a\n💭 b', 'plain', '💭 loose thought'])
+  })
+
   it('drops thematic breaks, which carry nothing to drag', () => {
     expect(splitBlocks('a\n\n---\n\nb')).toEqual(['a', 'b'])
   })
@@ -22,6 +27,8 @@ describe('stillInNote', () => {
     const body = '# T\n\n<!-- shiori:start -->\n\n> with genuine\n> concern\n\n<!-- shiori:end -->'
     expect(stillInNote('> with genuine\n> concern', body)).toBe(true)
     expect(stillInNote('> with  genuine\n>   concern', body)).toBe(true)
+    expect(stillInNote('> a\n\n💭 b', '> a\n\n💭 b\n\n> c')).toBe(true)
+    expect(stillInNote('> a\n\n💭 b', '> a\n\n💭 changed')).toBe(false)
   })
 
   it('tells when the passage was changed or removed', () => {
