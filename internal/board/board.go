@@ -58,9 +58,16 @@ type Edge struct {
 
 // Summary is a board in the list of boards.
 type Summary struct {
-	ID    string   `json:"id"`
-	Name  string   `json:"name"`
-	Files []string `json:"files"` // the notes on it
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Files    []string  `json:"files"`    // the notes on it
+	Snippets []Snippet `json:"snippets"` // the passages copied onto it
+}
+
+// Snippet is a passage on a board and the note it came from.
+type Snippet struct {
+	Source string `json:"source"`
+	Text   string `json:"text"`
 }
 
 // Store is the folder of the boards.
@@ -92,13 +99,16 @@ func (s *Store) List() ([]Summary, error) {
 		if err != nil {
 			continue
 		}
-		files := []string{}
+		files, snippets := []string{}, []Snippet{}
 		for _, n := range b.Nodes {
-			if n.Type == "file" && n.File != "" {
+			switch {
+			case n.Type == "file" && n.File != "":
 				files = append(files, n.File)
+			case n.Type == "text" && n.Source != "":
+				snippets = append(snippets, Snippet{Source: n.Source, Text: n.Text})
 			}
 		}
-		out = append(out, Summary{ID: b.ID, Name: b.Name, Files: files})
+		out = append(out, Summary{ID: b.ID, Name: b.Name, Files: files, Snippets: snippets})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil

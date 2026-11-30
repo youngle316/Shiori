@@ -57,12 +57,20 @@ export interface Note {
   unavailable?: boolean;
 }
 
+/** Snippet is a passage on a board and the note it came from. */
+export interface Snippet {
+  source: string;
+  text: string;
+}
+
 /** Summary is a board in the list of boards. */
 export interface Summary {
   id: string;
   name: string;
   /** the notes on it */
   files: string[];
+  /** the passages copied onto it */
+  snippets: Snippet[];
 }
 
 // ---- Services ----

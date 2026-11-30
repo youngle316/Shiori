@@ -21,6 +21,8 @@ func TestBoardsRoundTrip(t *testing.T) {
 		{ID: "n1", Type: "file", File: "Book/a.md", X: 10, Y: 20, Width: 300, Height: 200, WeReadID: "42"},
 		{ID: "g1", Type: "group", Label: "Ideas", Color: "3", X: 0, Y: 0, Width: 800, Height: 600},
 		{ID: "n2", Type: "file", File: "b.md"},
+		{ID: "t1", Type: "text", Text: "> a line", Source: "Book/a.md"},
+		{ID: "t2", Type: "text", Text: "a card of its own"},
 	}
 	b.Edges = []Edge{{ID: "e1", FromNode: "n1", ToNode: "n2", Label: "Supports"}, {ID: "e2", FromNode: "n1", ToNode: "gone"}}
 	if err := s.Save(b); err != nil {
@@ -30,14 +32,15 @@ func TestBoardsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "读书" || len(got.Nodes) != 3 || got.Nodes[0].WeReadID != "42" || got.Nodes[1].Label != "Ideas" {
+	if got.Name != "读书" || len(got.Nodes) != 5 || got.Nodes[0].WeReadID != "42" || got.Nodes[1].Label != "Ideas" {
 		t.Fatalf("loaded %+v", got)
 	}
 	if len(got.Edges) != 1 || got.Edges[0].Label != "Supports" {
 		t.Fatalf("edges = %+v; want the dangling one dropped", got.Edges)
 	}
 	list, _ := s.List()
-	if len(list) != 1 || list[0].Name != "读书" || len(list[0].Files) != 2 {
+	if len(list) != 1 || list[0].Name != "读书" || len(list[0].Files) != 2 ||
+		len(list[0].Snippets) != 1 || list[0].Snippets[0] != (Snippet{Source: "Book/a.md", Text: "> a line"}) {
 		t.Fatalf("list = %+v", list)
 	}
 }
