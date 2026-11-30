@@ -65,7 +65,7 @@ export function NotePanel() {
                 title={on.length > 0 ? tr(`已在白板：${on.join('、')}`, `On ${on.length > 1 ? 'boards' : 'board'}: ${on.join(', ')}`) : undefined}
                 className={`relative rounded-md border-l-2 py-1 pr-2 pl-2.5 ${
                   on.length > 0 ? 'border-amber-400 bg-amber-50 dark:bg-amber-400/10' : 'border-transparent'
-                } ${hasBoard ? 'cursor-grab active:cursor-grabbing hover:bg-muted/60' : ''} ${on.length > 0 && hasBoard ? 'hover:bg-amber-100 dark:hover:bg-amber-400/20' : ''}`}
+                } ${hasBoard ? `cursor-grab active:cursor-grabbing ${on.length > 0 ? 'hover:bg-amber-100 dark:hover:bg-amber-400/20' : 'hover:bg-muted/60'}` : ''}`}
               >
                 <div className="prose-card min-w-0 text-[13px] leading-relaxed">
                   <NoteMarkdown text={text} />
