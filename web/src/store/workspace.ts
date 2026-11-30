@@ -74,7 +74,8 @@ export function createWorkspace(api: Api, delay = 600): StoreApi<Workspace> {
       () => {
         // Keep the list's notes in step, for "also on".
         const files = b.nodes.flatMap((n) => (n.type === 'file' && n.file ? [n.file] : []))
-        store.setState((s) => ({ boards: s.boards.map((x) => (x.id === b.id ? { ...x, files } : x)) }))
+        const snippets = b.nodes.flatMap((n) => (n.type === 'text' && n.source ? [{ source: n.source, text: n.text ?? '' }] : []))
+        store.setState((s) => ({ boards: s.boards.map((x) => (x.id === b.id ? { ...x, files, snippets } : x)) }))
       },
       fail,
     )

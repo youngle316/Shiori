@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitBlocks, stillInNote } from './blocks'
+import { boardsByPassage, splitBlocks, stillInNote } from './blocks'
 
 describe('splitBlocks', () => {
   it('splits a note into its top-level blocks, as written', () => {
@@ -39,5 +39,21 @@ describe('stillInNote', () => {
   it('tells when the passage was changed or removed', () => {
     expect(stillInNote('> with genuine concern', '> with real concern')).toBe(false)
     expect(stillInNote('anything', '')).toBe(false)
+  })
+})
+
+describe('boardsByPassage', () => {
+  const blocks = ['> derailing\n\n💭 derail', 'plain']
+  it('names the boards holding each passage, from this note only, ignoring rewrapping', () => {
+    const boards = [
+      { id: 'a', name: 'A', snippets: [{ source: 'n.md', text: '>  derailing\n\n💭 derail' }] },
+      { id: 'b', name: 'B', snippets: [{ source: 'other.md', text: 'plain' }] },
+    ]
+    expect(boardsByPassage('n.md', blocks, boards, null)).toEqual([['A'], []])
+  })
+  it('reads the open board live rather than its listed snippets', () => {
+    const boards = [{ id: 'a', name: 'A', snippets: [] }]
+    const open = { id: 'a', nodes: [{ type: 'text', source: 'n.md', text: 'plain' }, { type: 'file', text: '' }] }
+    expect(boardsByPassage('n.md', blocks, boards, open)).toEqual([[], ['A']])
   })
 })

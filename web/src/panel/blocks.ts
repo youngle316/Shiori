@@ -43,3 +43,30 @@ export function stillInNote(snippet: string, body: string): boolean {
   const s = squash(snippet)
   return s !== '' && squash(body).includes(s)
 }
+
+/**
+ * The names of the boards that hold each passage of the note at path, by
+ * the passage's text: a passage counts once its words stand on a board as a
+ * snippet taken from this note. The open board is read live, the others as
+ * last listed.
+ */
+export function boardsByPassage(
+  path: string,
+  blocks: string[],
+  boards: { id: string; name: string; snippets?: { source: string; text: string }[] | null }[],
+  open: { id: string; nodes: { type: string; source?: string; text?: string }[] } | null,
+): string[][] {
+  const where = new Map<string, Set<string>>()
+  for (const b of boards) {
+    const snippets = open && b.id === open.id
+      ? open.nodes.flatMap((n) => (n.type === 'text' && n.source ? [{ source: n.source, text: n.text ?? '' }] : []))
+      : (b.snippets ?? [])
+    for (const sn of snippets) {
+      if (sn.source !== path) continue
+      const key = squash(sn.text)
+      if (!where.has(key)) where.set(key, new Set())
+      where.get(key)?.add(b.name)
+    }
+  }
+  return blocks.map((text) => [...(where.get(squash(text)) ?? [])])
+}

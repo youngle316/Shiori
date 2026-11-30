@@ -9,7 +9,7 @@ function fakeApi() {
     notes: vi.fn(async () => []),
     folders: vi.fn(async () => []),
     boards: vi.fn(async (): Promise<Summary[]> =>
-      Object.values(boards).map((b) => ({ id: b.id, name: b.name, files: b.nodes.flatMap((x) => (x.file ? [x.file] : [])) }))),
+      Object.values(boards).map((b) => ({ id: b.id, name: b.name, files: b.nodes.flatMap((x) => (x.file ? [x.file] : [])), snippets: [] }))),
     board: vi.fn(async (id: string) => structuredClone(boards[id])),
     createBoard: vi.fn(async (name: string) => (boards[`b${++n}`] = { id: `b${n}`, name, nodes: [], edges: [] })),
     renameBoard: vi.fn(async (id: string, name: string) => { boards[id].name = name }),

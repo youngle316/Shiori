@@ -1,4 +1,4 @@
-import { AlertTriangle, CloudOff, ExternalLink, GripVertical, X } from 'lucide-react'
+import { AlertTriangle, CloudOff, ExternalLink, X } from 'lucide-react'
 import { useMemo, type DragEvent } from 'react'
 import { toast } from 'sonner'
 import { NoteMarkdown } from '../canvas/NoteMarkdown'
@@ -7,7 +7,7 @@ import { tr } from '../lib/i18n'
 import { Whiteboard } from '../mygo'
 import { useUi } from '../store/ui'
 import { useWorkspace, type Snippet } from '../store/workspace'
-import { splitBlocks } from './blocks'
+import { boardsByPassage, splitBlocks } from './blocks'
 
 /** The drag type of a passage from the note panel; its data is a JSON Snippet. */
 export const SNIPPET_DRAG = 'application/x-shiori-snippet'
@@ -19,6 +19,9 @@ export function NotePanel() {
   const loaded = useWorkspace((s) => Object.keys(s.notes).length > 0)
   const hasBoard = useWorkspace((s) => !!s.board)
   const blocks = useMemo(() => (note && !note.unavailable ? splitBlocks(note.body) : []), [note])
+  const boards = useWorkspace((s) => s.boards)
+  const board = useWorkspace((s) => s.board)
+  const placed = useMemo(() => (path ? boardsByPassage(path, blocks, boards, board) : []), [path, blocks, boards, board])
   if (!path) return null
 
   const close = () => useUi.getState().read(null)
@@ -48,27 +51,28 @@ export function NotePanel() {
         <p className="flex items-center gap-1.5 p-4 text-sm text-muted-foreground"><CloudOff size={14} />{tr('iCloud 还没下载这篇笔记', 'iCloud has not downloaded this note')}</p>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
-          {blocks.length > 0 && hasBoard && (
-            <p className="px-2 pb-2 text-xs text-muted-foreground">{tr('按住段落左边的手柄，拖到白板上', 'Drag a passage by its handle onto the board')}</p>
-          )}
           {blocks.length === 0 && note && <p className="px-2 text-sm text-muted-foreground">{tr('这篇笔记是空的', 'This note is empty')}</p>}
-          {blocks.map((text, i) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: passages have no ids; the list is rebuilt per note
-              key={i}
-              data-testid="passage"
-              draggable={hasBoard}
-              onDragStart={(e) => onDragStart(e, text)}
-              className={`group relative flex gap-1 rounded-md py-1 pr-2 ${hasBoard ? 'hover:bg-muted/60' : ''}`}
-            >
-              <span className={`mt-1 shrink-0 text-muted-foreground opacity-0 ${hasBoard ? 'cursor-grab group-hover:opacity-100' : ''}`} aria-hidden>
-                <GripVertical size={14} />
-              </span>
-              <div className="prose-card min-w-0 flex-1 text-[13px] leading-relaxed">
-                <NoteMarkdown text={text} />
+          {blocks.map((text, i) => {
+            const on = placed[i] ?? []
+            return (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: passages have no ids; the list is rebuilt per note
+                key={i}
+                data-testid="passage"
+                data-placed={on.length > 0 ? 'true' : undefined}
+                draggable={hasBoard}
+                onDragStart={(e) => onDragStart(e, text)}
+                title={on.length > 0 ? tr(`已在白板：${on.join('、')}`, `On ${on.length > 1 ? 'boards' : 'board'}: ${on.join(', ')}`) : undefined}
+                className={`relative rounded-md border-l-2 py-1 pr-2 pl-2.5 ${
+                  on.length > 0 ? 'border-amber-400 bg-amber-50 dark:bg-amber-400/10' : 'border-transparent'
+                } ${hasBoard ? 'cursor-grab active:cursor-grabbing hover:bg-muted/60' : ''} ${on.length > 0 && hasBoard ? 'hover:bg-amber-100 dark:hover:bg-amber-400/20' : ''}`}
+              >
+                <div className="prose-card min-w-0 text-[13px] leading-relaxed">
+                  <NoteMarkdown text={text} />
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </aside>
