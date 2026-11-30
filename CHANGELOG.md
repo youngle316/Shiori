@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Click a note in the list to read it in a panel beside the board, with a button to open it in Octarine.
+- Drag a passage (a paragraph, heading, list, quote or code block) from the panel onto the board as an excerpt card. A highlight and the 💭 thought below it drag together. Notes no longer drag from the list; whole-note cards already on a board stay.
+- An excerpt keeps the text it had when you dragged it. If the note changes that passage, the card says so ("原文已修改"); click it to open the note again.
+
 ## 0.3.0
 
 - A whiteboard for your Octarine notes: choose **打开白板** (⌘B) in the menu bar. Drag notes onto boards as cards, connect them with labeled lines, and group them in sections. A note can sit on several boards.
