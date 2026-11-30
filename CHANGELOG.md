@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- The note panel is simpler to drag from: hover a passage and drag it; the handle and the hint are gone.
+- Passages already on a board are highlighted in the panel. Hover one to see which boards hold it; every board counts, not only the open one.
+
 ## 0.4.0
 
 - Click a note in the list to read it in a panel beside the board, with a button to open it in Octarine.
