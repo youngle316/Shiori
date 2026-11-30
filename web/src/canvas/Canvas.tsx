@@ -114,6 +114,7 @@ export function Canvas() {
     e.preventDefault()
     let snippet: Snippet
     try { snippet = JSON.parse(raw) } catch { return }
+    if (typeof snippet?.text !== 'string' || typeof snippet?.source !== 'string') return
     const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })
     const id = workspace.getState().dropSnippet(snippet, { x: p.x - SNIPPET_W / 2, y: p.y - 24 })
     if (id) setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })))
